@@ -63,10 +63,16 @@ This document details every implemented screen, workflow, UI component, state st
   - **Does NOT distort Monthly Income or Monthly Expenses** — updates only the respective account balances.
   - Validates `From Account !== To Account` and positive amount; supports optional Note, Date, Edit, and Delete.
 
-### 4.3 Search & Filtering
+### 4.3 Search, Period Filtering & Analytics
+- **Monthly / Period Filter:** Filter transactions and cash flow summaries by month or period.
 - **Live Search Bar:** Searches across title/description, category, account name, transfer route/note, and date.
 - **Type Filter Pills:** `All`, `Income`, `Expenses`, `Transfer`.
 - **Category Filter Dropdown:** Compact `SelectDropdown` with `All Categories` and all active categories.
+- **Analytics Charts (`AnalyticsChartsCard.tsx`):** 6-Month Cash Flow Trend and Category Breakdown visual charts.
+
+### 4.4 Budgets & Recurring Transactions
+- **Monthly Category Budgets (`BudgetSection.tsx`):** Set per-category monthly spending limits with live progress tracking and threshold alerts.
+- **Recurring Transactions (`RecurringSection.tsx`):** Define recurring income or expenses (e.g., rent, salary, bills) with one-tap posting into Activity.
 
 ---
 
@@ -108,6 +114,8 @@ Three sub-tabs pinned in the sticky header (`ProtectionTabs.tsx`):
     - Users can still manually override Liquidity if desired.
   - **Liability Categories:** `Housing / Mortgage Loan`, `Vehicle Loan`, `Credit Card / PayLater`, `Personal / Family Loan`, `Business Loan`, `Other Debt`.
 - **Full CRUD:** Grouped asset list (by liquidity) and liability list, each with category icon, Edit (`Pencil`), and Delete (`ConfirmDialog`).
+- **Debt Payoff Planner (`DebtPayoffPlannerCard.tsx`):** Compares **Avalanche** (highest interest first) vs. **Snowball** (smallest balance first) payoff strategies across active liabilities.
+- **Custom Savings Goals (`SavingsGoalsSection.tsx`):** Create target savings goals with one-tap top-ups, progress tracking, and monthly target guidance.
 
 ---
 
@@ -122,10 +130,15 @@ Organized into clean grouped sections:
   - **Default Currency:** Searchable **ISO 4217** currency picker (43 currencies searchable by code, name, or symbol).
   - **Hide Financial Amounts:** Global privacy mask toggle (`••••••`).
 - **APPEARANCE:** Theme picker modal (`Dark`, `Light`, `System`).
-- **SECURITY & PRIVACY:** App Lock PIN setup (`4–8` digits), immediate lock, and disable PIN.
+- **SECURITY & PRIVACY:**
+  - App Lock PIN setup (`4–8` digits, PBKDF2-SHA256 hashed with persisted lockout throttling), immediate lock, and disable PIN.
+  - **Biometric Unlock (`biometricAuth.ts`):** Face ID / Fingerprint unlock with PIN fallback.
+  - **Privacy-Safe Local Notifications (`localNotifications.ts`):** Offline reminders without exposing sensitive financial amounts.
 - **DATA MANAGEMENT:**
-  - **Backup Data:** Password-protected encrypted `.lgb.json` file export & download.
-  - **Restore Data:** Direct `.lgb.json` file picker (`pickWebBackupFile`) + optional manual JSON paste fallback.
+  - **Local Persistence & Auto-Hydration (`localPersistence.ts`):** Automatic encrypted local persistence across app restarts.
+  - **Encrypted Local Backup & Restore (`backupFileService.ts`, `webBackupService.ts`):** Password-protected `.lgb.json` export and restore via file picker (with optional manual JSON paste fallback).
+  - **Zero-Knowledge Google Drive Backup (`GoogleDriveBackupModal.tsx`, `googleDriveBackup.ts`):** Optional client-side encrypted backup uploads where Google Drive never sees plaintext financial data.
+  - **Financial Statement Export (`reportExport.ts`):** UTF-8 CSV and printable PDF financial report export.
 - **DANGER ZONE:** Permanent local data wipe requiring explicit `DELETE` confirmation.
 - **PREVIEW & SETUP TOOLS:** Re-open Onboarding Setup & Load Sample Myanmar Household Test Data.
 

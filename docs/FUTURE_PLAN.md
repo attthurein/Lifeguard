@@ -9,6 +9,7 @@ This document tracks the planned enhancements deferred for upcoming milestones, 
 - **Priority 1 (Production Readiness):** Local Persistence & Auto-Hydration (App Sandbox + Android Keystore / iOS Keychain), Native Mobile Encrypted Backup & Restore (`.lgb.json`), Biometric Unlock (Face ID / Fingerprint) with PIN fallback.
 - **Priority 2 (Daily Usability & Planning):** Monthly / Period Filter, 6-Month Cash Flow Trend & Category Breakdown Charts, Monthly Category Budgets & Alerts, Recurring Transactions with one-tap posting, Privacy-safe Offline Local Notifications.
 - **Selected Priority 3 & 4 Deliverables:** Debt Payoff Planner (Avalanche vs Snowball), Custom Savings Goals with Top-up & Monthly Target guidance, UTF-8 CSV & Printable PDF Financial Statement Export.
+- **Security Hardening:** At-Rest Vault Encryption, PBKDF2-SHA256 + CSPRNG salt PIN hashing with persisted lockout state across restarts, cross-platform XChaCha20-Poly1305 backup cryptography (`universalCrypto.ts`), optional Zero-Knowledge Google Drive Backup, and temporary export cache cleanup (`tempFileCleaner.ts`).
 
 ---
 

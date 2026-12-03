@@ -6,15 +6,15 @@ Lifeguard Finance is a **pnpm + Turborepo** TypeScript monorepo:
 
 ```text
 Lifeguard/
+├── .github/workflows/ci.yml    # GitHub Actions CI (typecheck, unit tests, prod audit)
 ├── apps/
 │   └── mobile/                 # Expo Router React Native app (Android, iOS, Web preview)
 ├── packages/
 │   ├── design-tokens/          # Dark Navy & Light color tokens, spacing, radius, typography
 │   ├── contracts/              # Shared Zod schemas & TypeScript enums (ISO 4217, liquidity, etc.)
-│   ├── calculations/           # Pure BigInt financial calculation engine (zero UI dependencies)
+│   ├── calculations/           # Pure BigInt financial calculation engine & test fixtures
 │   └── database/               # SQLite 18-table schema, 9 migrations, seeds & typed repositories
 ├── docs/                       # Project documentation, security governance, brand guidelines
-├── tests/fixtures/             # Shared cross-package calculation test fixtures
 └── infra/future-cloud/         # Placeholder for optional future encrypted sync (not active)
 ```
 
@@ -70,9 +70,9 @@ Pure, deterministic TypeScript calculation modules using **exact `BigInt` minor 
 
 All 5 packages are verified via Turborepo:
 - `pnpm run typecheck` — Strict TypeScript (`tsc --noEmit`) across all 5 packages.
-- `pnpm run test` — Vitest suite (**25 unit tests**):
-  - `@lifeguard/design-tokens`: 3 tests (palette & contrast tokens).
-  - `@lifeguard/contracts`: 2 tests (Zod enum & monetary schema validation).
-  - `@lifeguard/calculations`: 6 tests (shared scenario fixtures + edge cases).
-  - `@lifeguard/database`: 5 tests (real SQLite migrations, constraints, repositories).
-  - `@lifeguard/mobile`: 9 tests (EN/MY i18n 100% key parity, MVP financial snapshot, security log sanitization, App Lock PIN throttling, encrypted backup/restore & tamper rejection).
+- `pnpm run test` — Vitest suite (**39 unit tests** across 16 test files):
+  - `@lifeguard/design-tokens`: 3 tests (1 file — palette & contrast tokens).
+  - `@lifeguard/contracts`: 2 tests (1 file — Zod enum & monetary schema validation).
+  - `@lifeguard/calculations`: 6 tests (2 files — shared scenario fixtures + edge cases).
+  - `@lifeguard/database`: 5 tests (4 files — real SQLite migrations, constraints, repositories).
+  - `@lifeguard/mobile`: 23 tests (8 files — EN/MY i18n 100% key parity, MVP financial snapshot, Priority 1 persistence/biometrics, Priority 2 budgets/analytics/recurring/notifications, debt payoff & savings goals/report export, security log sanitization, encrypted backup/restore & tamper rejection, and security hardening with PBKDF2-SHA256 PIN lockout, cross-platform XChaCha20-Poly1305 & zero-knowledge Drive backup).

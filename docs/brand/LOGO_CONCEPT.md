@@ -5,7 +5,7 @@
 **Tagline:** Protect Your Future.  
 **Document:** Logo Concept & Visual Identity Specification (v1.0)  
 **Selected Concept:** Concept A — *"L" Shield & Rising Horizon*  
-**Alignment:** [UIUX.md](../../UIUX.md) · [README.md](../../README.md) · `@lifeguard/design-tokens`  
+**Alignment:** [ARCHITECTURE_AND_PACKAGES.md](../ARCHITECTURE_AND_PACKAGES.md) · [README.md](../../README.md) · `@lifeguard/design-tokens`  
 
 ---
 
@@ -38,13 +38,13 @@ The approved **Concept A** emblem unites **three core visual metaphors** into a 
 ### Why This Concept Works for Fintech
 - **Zero visual clichés:** Avoids cartoonish lifebuoys, water splashes, coins, or generic dollar signs.
 - **Instant legibility at small scales:** The shield silhouette, bold `"L"` stem, and sweeping arc remain recognizable at `32×32 px` app tray and notification sizes.
-- **Balanced emotional tone:** The cool blue-to-teal transition feels secure and composed — aligning with the *no unnecessary pressure* principle in [UIUX.md](../../UIUX.md).
+- **Balanced emotional tone:** The cool blue-to-teal transition feels secure and composed — aligning with the *no unnecessary pressure* design principle in [docs/README.md](../README.md).
 
 ---
 
 ## 3. Color Architecture & Design Token Alignment
 
-Every color in the logo is drawn directly from Lifeguard Finance's centralized design system (`UIUX.md` §3.1 and `packages/design-tokens`).
+Every color in the logo is drawn directly from Lifeguard Finance's centralized design system (`packages/design-tokens` and [ARCHITECTURE_AND_PACKAGES.md](../ARCHITECTURE_AND_PACKAGES.md)).
 
 ### 3.1 Emblem Palette
 | Role | Hex | Visual Meaning |
