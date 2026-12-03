@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Lifeguard Finance",
+    "slug": "lifeguard-finance",
+    "version": "0.1.0",
+    "scheme": "lifeguard-finance",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#101827"
+    },
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.lifeguardfinance.app",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to quickly unlock Lifeguard Finance while keeping your local records protected."
+      }
+    },
+    "android": {
+      "package": "com.lifeguardfinance.app",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#101827"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Lifeguard Finance to use Face ID to unlock your financial records."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Turborepo
+.turbo/
+
+# Expo & React Native
+.expo/
+.metro-health-check*
+dist/
+web-build/
+expo-env.d.ts
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.orig.*
+android/
+ios/
+
+# Build & Coverage
+build/
+coverage/
+*.tsbuildinfo
+
+# Local secrets & databases (never commit)
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.lgb
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+*.swo
+*.log
+*.log.*

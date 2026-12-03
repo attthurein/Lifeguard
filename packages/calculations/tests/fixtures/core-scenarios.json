@@ -1,0 +1,69 @@
+{
+  "fixtureVersion": "1.0.0",
+  "description": "Cross-language calculation verification vectors for TypeScript and future Phase 8 Python backend",
+  "riskScenarios": [
+    {
+      "name": "job_loss_6m_partial_runway_mmk",
+      "input": {
+        "scenarioType": "job_loss",
+        "currencyCode": "MMK",
+        "baselineMonthlyIncomeMinor": "150000000",
+        "monthlyHouseholdExpensesMinor": "60000000",
+        "availableLiquidSavingsMinor": "180000000",
+        "incomeReductionPct": 100,
+        "durationMonths": 6,
+        "oneTimeCostMinor": "0",
+        "otherMonthlyIncomeMinor": "0",
+        "userEnteredProtectionCoverageMinor": "0"
+      },
+      "expected": {
+        "projectedMonthlyIncomeMinor": "0",
+        "monthlyDeficitMinor": "60000000",
+        "estimatedRunwayMonths": "3.0",
+        "fundingGapMinor": "180000000"
+      }
+    },
+    {
+      "name": "medical_emergency_upfront_cost_mmk",
+      "input": {
+        "scenarioType": "medical_emergency",
+        "currencyCode": "MMK",
+        "baselineMonthlyIncomeMinor": "120000000",
+        "monthlyHouseholdExpensesMinor": "50000000",
+        "availableLiquidSavingsMinor": "300000000",
+        "incomeReductionPct": 50,
+        "durationMonths": 4,
+        "oneTimeCostMinor": "200000000",
+        "otherMonthlyIncomeMinor": "0",
+        "userEnteredProtectionCoverageMinor": "50000000"
+      },
+      "expected": {
+        "projectedMonthlyIncomeMinor": "60000000",
+        "monthlyDeficitMinor": "0",
+        "estimatedRunwayMonths": "sustainable",
+        "fundingGapMinor": "0"
+      }
+    },
+    {
+      "name": "breadwinner_loss_with_secondary_income_mmk",
+      "input": {
+        "scenarioType": "breadwinner_loss",
+        "currencyCode": "MMK",
+        "baselineMonthlyIncomeMinor": "200000000",
+        "monthlyHouseholdExpensesMinor": "100000000",
+        "availableLiquidSavingsMinor": "250000000",
+        "incomeReductionPct": 100,
+        "durationMonths": 12,
+        "oneTimeCostMinor": "50000000",
+        "otherMonthlyIncomeMinor": "40000000",
+        "userEnteredProtectionCoverageMinor": "0"
+      },
+      "expected": {
+        "projectedMonthlyIncomeMinor": "40000000",
+        "monthlyDeficitMinor": "60000000",
+        "estimatedRunwayMonths": "3.3",
+        "fundingGapMinor": "520000000"
+      }
+    }
+  ]
+}

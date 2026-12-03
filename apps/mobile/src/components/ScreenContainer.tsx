@@ -1,0 +1,86 @@
+import React from 'react';
+import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTheme } from '../theme/ThemeProvider';
+
+interface ScreenContainerProps {
+  header?: React.ReactNode;
+  children: React.ReactNode;
+  scrollable?: boolean;
+  style?: ViewStyle;
+}
+
+export function ScreenContainer({
+  header,
+  children,
+  scrollable = true,
+  style,
+}: ScreenContainerProps) {
+  const { colors, layout, spacing } = useTheme();
+
+  const innerStyle: ViewStyle = {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingHorizontal: layout.screenPaddingHorizontal,
+    paddingTop: header ? spacing.md : spacing.lg,
+    paddingBottom: spacing['3xl'],
+    gap: spacing.lg,
+  };
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      {header ? (
+        <View
+          style={[
+            styles.stickyHeaderOuter,
+            {
+              backgroundColor: colors.background,
+              borderBottomColor: colors.border,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.stickyHeaderInner,
+              {
+                paddingHorizontal: layout.screenPaddingHorizontal,
+                paddingTop: spacing.sm,
+                paddingBottom: spacing.sm,
+                gap: spacing.sm,
+              },
+            ]}
+          >
+            {header}
+          </View>
+        </View>
+      ) : null}
+
+      {scrollable ? (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[innerStyle, style]}
+        >
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[styles.flex, innerStyle, style]}>{children}</View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  flex: { flex: 1 },
+  stickyHeaderOuter: {
+    width: '100%',
+    borderBottomWidth: 1,
+    zIndex: 10,
+  },
+  stickyHeaderInner: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+  },
+});
