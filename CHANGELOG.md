@@ -21,8 +21,8 @@ All notable changes to **Lifeguard Finance** are documented in this file.
 - **Onboarding & Sample Data Cleanup:** Auto-launches Onboarding on first install, removes clutter from Settings/Home, and adds one-tap **Clear Sample Test Data** in Settings.
 
 ### Verification (SHA-256)
-Replace the placeholder below with the output of `Get-FileHash .\lifeguard-finance-v0.2.0.apk -Algorithm SHA256` when publishing the GitHub Release:
-- `SHA-256: <PASTE_64_CHAR_HEX_CHECKSUM_HERE>`
+- `SHA-256: 12e100569b1d8d18ac7102f944b6dd0f76739faa27bd8adae7ef1e4bdaa17e06`
+- File: `lifeguard-finance-v0.2.0.apk` (`80.5 MB`)
 
 ---
 
