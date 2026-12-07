@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useTheme } from '../theme/ThemeProvider';
 
 interface BottomSheetModalProps {
@@ -26,30 +27,53 @@ export function BottomSheetModal({
   children,
 }: BottomSheetModalProps) {
   const { colors, layout, radius, spacing, typography } = useTheme();
+  const { isDesktopWeb } = useResponsiveLayout();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={isDesktopWeb ? 'fade' : 'slide'}
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
+        style={[styles.backdrop, isDesktopWeb && styles.desktopBackdrop]}
       >
-        <Pressable style={styles.dismissArea} onPress={onClose} />
+        <Pressable
+          style={isDesktopWeb ? StyleSheet.absoluteFill : styles.dismissArea}
+          onPress={onClose}
+        />
         <View
           style={[
             styles.sheet,
-            {
-              backgroundColor: colors.secondaryBackground,
-              borderColor: colors.border,
-              borderTopLeftRadius: radius.card + 8,
-              borderTopRightRadius: radius.card + 8,
-              paddingHorizontal: layout.screenPaddingHorizontal,
-              paddingBottom: spacing.xl,
-            },
+            isDesktopWeb
+              ? {
+                  maxWidth: 540,
+                  maxHeight: '84%',
+                  borderRadius: radius.card + 6,
+                  borderWidth: 1,
+                  backgroundColor: colors.secondaryBackground,
+                  borderColor: colors.border,
+                  paddingHorizontal: spacing.xl,
+                  paddingTop: spacing.lg,
+                  paddingBottom: spacing.xl,
+                }
+              : {
+                  backgroundColor: colors.secondaryBackground,
+                  borderColor: colors.border,
+                  borderTopLeftRadius: radius.card + 8,
+                  borderTopRightRadius: radius.card + 8,
+                  paddingHorizontal: layout.screenPaddingHorizontal,
+                  paddingBottom: spacing.xl,
+                },
           ]}
         >
-          <View style={styles.handleWrap}>
-            <View style={[styles.handle, { backgroundColor: colors.border }]} />
-          </View>
+          {!isDesktopWeb && (
+            <View style={styles.handleWrap}>
+              <View style={[styles.handle, { backgroundColor: colors.border }]} />
+            </View>
+          )}
           <View style={[styles.header, { marginBottom: spacing.md }]}>
             <Text style={[typography.heading3, { color: colors.textPrimary, flex: 1 }]}>
               {title}
@@ -88,6 +112,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(8, 12, 22, 0.72)',
     justifyContent: 'flex-end',
+  },
+  desktopBackdrop: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
   },
   dismissArea: {
     flex: 1,

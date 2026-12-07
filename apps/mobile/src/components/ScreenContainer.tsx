@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useResponsiveLayout } from '../hooks/useResponsiveLayout';
 import { useTheme } from '../theme/ThemeProvider';
 
 interface ScreenContainerProps {
@@ -19,6 +20,7 @@ export function ScreenContainer({
   style,
 }: ScreenContainerProps) {
   const { colors, layout, spacing } = useTheme();
+  const { isDesktopWeb } = useResponsiveLayout();
   const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
@@ -27,12 +29,15 @@ export function ScreenContainer({
     }
   }, [scrollResetKey]);
 
+  const contentMaxWidth = isDesktopWeb ? 1080 : 680;
+  const horizontalPadding = isDesktopWeb ? 32 : layout.screenPaddingHorizontal;
+
   const innerStyle: ViewStyle = {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: contentMaxWidth,
     alignSelf: 'center',
-    paddingHorizontal: layout.screenPaddingHorizontal,
-    paddingTop: header ? spacing.md : spacing.lg,
+    paddingHorizontal: horizontalPadding,
+    paddingTop: header ? (isDesktopWeb ? spacing.lg : spacing.md) : spacing.lg,
     paddingBottom: spacing['3xl'],
     gap: spacing.lg,
   };
@@ -53,9 +58,10 @@ export function ScreenContainer({
             style={[
               styles.stickyHeaderInner,
               {
-                paddingHorizontal: layout.screenPaddingHorizontal,
-                paddingTop: spacing.sm,
-                paddingBottom: spacing.sm,
+                maxWidth: contentMaxWidth,
+                paddingHorizontal: horizontalPadding,
+                paddingTop: isDesktopWeb ? spacing.md : spacing.sm,
+                paddingBottom: isDesktopWeb ? spacing.md : spacing.sm,
                 gap: spacing.sm,
               },
             ]}

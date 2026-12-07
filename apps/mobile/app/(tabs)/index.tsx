@@ -24,6 +24,7 @@ import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { ProgressBar } from '../../src/components/ProgressBar';
 import { ScreenContainer } from '../../src/components/ScreenContainer';
 import { ExchangeRatesModal } from '../../src/features/profile/ExchangeRatesModal';
+import { useResponsiveLayout } from '../../src/hooks/useResponsiveLayout';
 import { computeFinancialSnapshot } from '../../src/services/financialSnapshot';
 import { useAppStore } from '../../src/store/useAppStore';
 import { useFinancialStore } from '../../src/store/useFinancialStore';
@@ -37,6 +38,7 @@ import {
 export default function HomeScreen() {
   const router = useRouter();
   const { colors, layout, radius, spacing, typography } = useTheme();
+  const { isDesktopWeb } = useResponsiveLayout();
   const { t } = useTranslation();
 
   const hideAmounts = useAppStore((s) => s.hideFinancialAmounts);
@@ -251,8 +253,16 @@ export default function HomeScreen() {
       }
     >
 
-      {/* HERO NET WORTH CARD */}
-      <Card elevated style={{ gap: spacing.md }}>
+      {/* HERO NET WORTH + MONTHLY CASH FLOW (2-COLUMN ON DESKTOP WEB) */}
+      <View
+        style={
+          isDesktopWeb
+            ? [styles.desktopTwoCol, { gap: spacing.lg }]
+            : { gap: spacing.lg }
+        }
+      >
+        {/* HERO NET WORTH CARD */}
+        <Card elevated style={[{ gap: spacing.md }, isDesktopWeb && { flex: 1.15 }]}>
         <View style={styles.netWorthHeader}>
           <Text
             style={[
@@ -380,7 +390,7 @@ export default function HomeScreen() {
       </Card>
 
       {/* MONTHLY CASH FLOW + INCOME VS EXPENSE CHART */}
-      <Card style={{ gap: spacing.md }}>
+      <Card style={[{ gap: spacing.md, justifyContent: 'space-between' }, isDesktopWeb && { flex: 1 }]}>
         <View style={styles.rowBetween}>
           <View>
             <Text style={[typography.caption, { color: colors.textMuted }]}>
@@ -407,6 +417,7 @@ export default function HomeScreen() {
           expenseLabel={t('activity.expenseLabel')}
         />
       </Card>
+      </View>
 
       {/* EMERGENCY FUND & FINANCIAL PROTECTION */}
       <Card style={{ gap: spacing.md }}>
@@ -715,6 +726,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+  },
+  desktopTwoCol: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
   },
   iconBtn: {
     alignItems: 'center',
