@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { AlertTriangle } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import type { IncomeType, SupportedCurrencyCode } from '@lifeguard/contracts';
 import { DEFAULT_CURRENCIES } from '@lifeguard/database';
@@ -29,7 +30,7 @@ const ISO_CURRENCY_OPTIONS: SelectDropdownOption[] = DEFAULT_CURRENCIES.map((c) 
 
 export default function OnboardingScreen() {
   const router = useRouter();
-  const { colors, spacing, typography } = useTheme();
+  const { colors, radius, spacing, typography } = useTheme();
   const { t } = useTranslation();
 
   const accounts = useFinancialStore((s) => s.accounts);
@@ -179,6 +180,30 @@ export default function OnboardingScreen() {
               • {t('onboarding.introCard3')}
             </Text>
           </Card>
+          {Platform.OS === 'web' && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 10,
+                padding: spacing.md,
+                borderRadius: radius.card,
+                borderWidth: 1,
+                borderColor: colors.warning,
+                backgroundColor: 'rgba(255, 180, 84, 0.10)',
+              }}
+            >
+              <AlertTriangle size={18} color={colors.warning} style={{ marginTop: 2 }} />
+              <Text
+                style={[
+                  typography.body,
+                  { color: colors.textSecondary, flex: 1, lineHeight: 20 },
+                ]}
+              >
+                {t('security.webStorageNotice')}
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
