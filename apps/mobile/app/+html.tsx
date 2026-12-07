@@ -25,7 +25,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="Lifeguard" />
         <link rel="manifest" href="/manifest.json" />
-        <link rel="icon" type="image/png" href="/icon.png" />
+        <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=2" />
         <link rel="apple-touch-icon" href="/icon.png" />
         <ScrollViewStyleReset />
         <script

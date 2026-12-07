@@ -305,6 +305,7 @@
     "autoLock5m": "5 minutes",
     "googleDriveTitle": "Google Drive Encrypted Backup",
     "googleDriveSubtitle": "Zero-knowledge .lgb.json sync to appDataFolder",
+    "webStorageNotice": "Web Browser Storage Notice: Clearing browser cache or site data will erase your local records. Export an encrypted .lgb.json backup regularly — you can also restore it directly on the Android app.",
     "googleDriveSetupHint": "Set EXPO_PUBLIC_GOOGLE_CLIENT_ID in your environment to enable one-tap Google Drive appDataFolder encrypted backup. Local encrypted .lgb.json backup works offline right now.",
     "googleDriveSignIn": "Sign in with Google",
     "googleDriveSignOut": "Sign Out",

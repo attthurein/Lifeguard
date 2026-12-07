@@ -1064,6 +1064,25 @@ export default function ProfileScreen() {
         <Text style={[typography.caption, { color: colors.textMuted, fontWeight: '700' }]}>
           {t('profile.sectionDataManagement')}
         </Text>
+        {Platform.OS === 'web' && (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              gap: 10,
+              padding: spacing.md,
+              borderRadius: radius.card,
+              borderWidth: 1,
+              borderColor: colors.warning,
+              backgroundColor: 'rgba(255, 180, 84, 0.10)',
+            }}
+          >
+            <AlertTriangle size={18} color={colors.warning} style={{ marginTop: 2 }} />
+            <Text style={[typography.caption, { color: colors.textSecondary, flex: 1, lineHeight: 18 }]}>
+              {t('security.webStorageNotice')}
+            </Text>
+          </View>
+        )}
         <Card style={styles.groupCard}>
           <Pressable
             accessibilityRole="button"

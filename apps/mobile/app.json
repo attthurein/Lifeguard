@@ -37,7 +37,7 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/icon.png",
+      "favicon": "./assets/favicon.png",
       "name": "Lifeguard Finance",
       "shortName": "Lifeguard",
       "themeColor": "#101827",

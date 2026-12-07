@@ -305,6 +305,7 @@
     "autoLock5m": "၅ မိနစ်",
     "googleDriveTitle": "Google Drive ကုဒ်ဝှက် Backup",
     "googleDriveSubtitle": "Zero-knowledge .lgb.json ကို appDataFolder တွင် သိမ်းမည်",
+    "webStorageNotice": "Web Browser သတိပေးချက် — Browser data / cache ရှင်းလိုက်ပါက ဤစက်ထဲမှ မှတ်တမ်းများ ပျက်သွားနိုင်ပါသည်။ Encrypted .lgb.json backup ကို မကြာခဏ ထုတ်သိမ်းထားပါ (Android App ထဲတွင်လည်း ပြန်သွင်းအသုံးပြုနိုင်ပါသည်)။",
     "googleDriveSetupHint": "တစ်ချက်နှိပ် Google Drive (appDataFolder) Backup ဖွင့်ရန် EXPO_PUBLIC_GOOGLE_CLIENT_ID ထည့်သွင်းပါ။ Local Encrypted .lgb.json Backup ကိုတော့ အခုပဲ အော့ဖ်လိုင်း သုံးနိုင်ပါသည်။",
     "googleDriveSignIn": "Google အကောင့်ဖြင့် ဝင်မည်",
     "googleDriveSignOut": "အကောင့်ထွက်မည်",
