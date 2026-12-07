@@ -594,11 +594,13 @@ export default function ProfileScreen() {
       const snapshotJson = exportSnapshotJson();
       const encryptedJson = await exportEncryptedBackupJson(snapshotJson, backupPassword);
       const stamp = new Date().toISOString().slice(0, 10);
+      Keyboard.dismiss();
       await saveBackupFile(encryptedJson, `lifeguard-backup-${stamp}.lgb.json`);
-      setExportedPreview(encryptedJson);
+      setExportedPreview(null);
       setLastBackupAt(new Date().toISOString().slice(0, 16).replace('T', ' '));
       setBackupPassword('');
       setBackupConfirmPassword('');
+      setActiveModal('none');
       showToast(t('security.backupSuccess'), 'success');
     } catch (err) {
       if (err instanceof BackupError) {
