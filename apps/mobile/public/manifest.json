@@ -1,0 +1,19 @@
+{
+  "name": "Lifeguard Finance",
+  "short_name": "Lifeguard",
+  "description": "Offline-first, local-first personal financial protection and resilience platform.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#101827",
+  "background_color": "#101827",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

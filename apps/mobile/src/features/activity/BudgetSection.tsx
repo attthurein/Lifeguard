@@ -85,8 +85,8 @@ export function BudgetSection({ monthKey, periodLabel }: BudgetSectionProps) {
   return (
     <>
       <Card style={{ gap: spacing.sm }}>
-        <View style={styles.rowBetween}>
-          <View style={styles.titleRow}>
+        <View style={[styles.rowBetween, { flexWrap: 'wrap', rowGap: 8 }]}>
+          <View style={[styles.titleRow, { flex: 1, minWidth: 160 }]}>
             <PieChart size={18} color={colors.accent} />
             <View style={{ flex: 1 }}>
               <Text style={[typography.heading3, { color: colors.textPrimary }]}>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -7,6 +7,7 @@ interface ScreenContainerProps {
   header?: React.ReactNode;
   children: React.ReactNode;
   scrollable?: boolean;
+  scrollResetKey?: string | number | null;
   style?: ViewStyle;
 }
 
@@ -14,9 +15,17 @@ export function ScreenContainer({
   header,
   children,
   scrollable = true,
+  scrollResetKey,
   style,
 }: ScreenContainerProps) {
   const { colors, layout, spacing } = useTheme();
+  const scrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    if (scrollResetKey !== undefined) {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [scrollResetKey]);
 
   const innerStyle: ViewStyle = {
     width: '100%',
@@ -58,6 +67,7 @@ export function ScreenContainer({
 
       {scrollable ? (
         <ScrollView
+          ref={scrollRef}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[innerStyle, style]}
         >

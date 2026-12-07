@@ -91,3 +91,22 @@ export function minorAmountToInputString(amountMinor: bigint, currencyCode: stri
 
   return fracStr ? `${whole.toString()}.${fracStr}` : whole.toString();
 }
+
+/**
+ * Formats a user-typed numeric string with thousand-separator commas while preserving
+ * an in-progress decimal point (e.g. "1500000" -> "1,500,000", "1250.5" -> "1,250.5").
+ */
+export function formatAmountInputWithCommas(raw: string): string {
+  const cleaned = raw.replace(/,/g, '').replace(/[^0-9.]/g, '');
+  if (!cleaned) return '';
+  const dotIndex = cleaned.indexOf('.');
+  const hasDot = dotIndex >= 0;
+  const rawInt = hasDot ? cleaned.slice(0, dotIndex) : cleaned;
+  const rawFrac = hasDot ? cleaned.slice(dotIndex + 1).replace(/\./g, '') : '';
+  const normalizedInt = rawInt.replace(/^0+(?=\d)/, '');
+  const formattedInt = (normalizedInt || (hasDot ? '0' : '')).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    ','
+  );
+  return hasDot ? `${formattedInt}.${rawFrac}` : formattedInt;
+}

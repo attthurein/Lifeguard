@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, StyleSheet, Text, View, type AppStateStatus } from 'react-native';
+import { AppState, Keyboard, Platform, StyleSheet, Text, View, type AppStateStatus } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { shouldAutoLock, verifyPinWithThrottling } from '../security/appLock';
+import { shouldAutoLock, verifyPinWithThrottling, type PinRecord } from '../security/appLock';
 import { authenticateWithBiometrics } from '../security/biometricAuth';
-import { hashPinPbkdf2 } from '../security/universalCrypto';
+import {
+  hashPinPbkdf2,
+  LEGACY_PIN_KDF_ITERATIONS,
+  PIN_KDF_ITERATIONS,
+} from '../security/universalCrypto';
 import { useAppStore } from '../store/useAppStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { BrandLoader } from './BrandLoader';
@@ -30,17 +34,32 @@ function hashPinLegacy(pin: string, saltHex: string): string {
 }
 
 /**
- * Cryptographic PIN hashing using PBKDF2-HMAC-SHA256 (60,000 iterations, 256-bit output).
+ * Cryptographic PIN hashing using PBKDF2-HMAC-SHA256 (mobile-tuned 3,000 iterations, 256-bit output).
  */
-export async function hashPinSalted(pin: string, saltHex: string): Promise<string> {
-  return hashPinPbkdf2(pin, saltHex);
+export async function hashPinSalted(
+  pin: string,
+  saltHex: string,
+  iterations = PIN_KDF_ITERATIONS
+): Promise<string> {
+  return hashPinPbkdf2(pin, saltHex, iterations);
 }
 
 /**
- * Picks PBKDF2-SHA256 (64-char hex) or legacy 16-char hash depending on stored record format.
+ * Picks the right hash function for a stored PinRecord:
+ * - 16-char hash: legacy v1 hash
+ * - kdfIterations set: PBKDF2-SHA256 with that exact iteration count (e.g. 3,000)
+ * - 64-char hash without kdfIterations: legacy v0.1.0 PBKDF2-SHA256 (60,000 iterations)
  */
-export function selectPinHashFn(storedHashHex: string) {
-  return storedHashHex.length === 16 ? hashPinLegacy : hashPinPbkdf2;
+export function selectPinHashFn(stored: PinRecord | string) {
+  const hashHex = typeof stored === 'string' ? stored : stored.hashHex;
+  if (hashHex.length === 16) {
+    return hashPinLegacy;
+  }
+  const iterations =
+    typeof stored === 'string'
+      ? PIN_KDF_ITERATIONS
+      : (stored.kdfIterations ?? LEGACY_PIN_KDF_ITERATIONS);
+  return (pin: string, saltHex: string) => hashPinPbkdf2(pin, saltHex, iterations);
 }
 
 export function AppLockGate({ children }: { children: React.ReactNode }) {
@@ -55,6 +74,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const isLocked = useAppStore((s) => s.isLocked);
   const lockApp = useAppStore((s) => s.lockApp);
   const unlockApp = useAppStore((s) => s.unlockApp);
+  const enablePinLock = useAppStore((s) => s.enablePinLock);
   const setPinLockState = useAppStore((s) => s.setPinLockState);
 
   const [isBackgrounded, setIsBackgrounded] = useState(false);
@@ -62,7 +82,34 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const [pinInput, setPinInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const backgroundedAtRef = useRef<number | null>(null);
+  const lastActivityAtRef = useRef<number>(Date.now());
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bioAttemptedRef = useRef(false);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimerRef.current) {
+      clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleIdleLock = useCallback(() => {
+    clearIdleTimer();
+    lastActivityAtRef.current = Date.now();
+    if (!appLockEnabled || isLocked || autoLockMs <= 0) return;
+    idleTimerRef.current = setTimeout(() => {
+      lockApp();
+    }, autoLockMs);
+  }, [appLockEnabled, autoLockMs, clearIdleTimer, isLocked, lockApp]);
+
+  useEffect(() => {
+    if (!appLockEnabled || isLocked || autoLockMs <= 0) {
+      clearIdleTimer();
+      return;
+    }
+    scheduleIdleLock();
+    return () => clearIdleTimer();
+  }, [appLockEnabled, autoLockMs, clearIdleTimer, isLocked, scheduleIdleLock]);
 
   const handleBiometricUnlock = useCallback(async () => {
     if (isUnlocking) return;
@@ -120,21 +167,69 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'background' || nextState === 'inactive') {
-        setIsBackgrounded(true);
-        backgroundedAtRef.current = Date.now();
+        if (!isLocked) {
+          setIsBackgrounded(true);
+        }
+        if (backgroundedAtRef.current === null) {
+          backgroundedAtRef.current = Date.now();
+        }
+        if (appLockEnabled && autoLockMs === 0) {
+          lockApp();
+        }
       } else if (nextState === 'active') {
         setIsBackgrounded(false);
-        if (appLockEnabled && shouldAutoLock(backgroundedAtRef.current, autoLockMs)) {
+        const now = Date.now();
+        const shouldLockFromBg = shouldAutoLock(backgroundedAtRef.current, autoLockMs, now);
+        const shouldLockFromIdle = autoLockMs > 0 && now - lastActivityAtRef.current >= autoLockMs;
+        if (appLockEnabled && (shouldLockFromBg || shouldLockFromIdle)) {
           lockApp();
+        } else if (appLockEnabled && !isLocked && autoLockMs > 0) {
+          scheduleIdleLock();
         }
         backgroundedAtRef.current = null;
       }
     });
     return () => subscription.remove();
+  }, [appLockEnabled, autoLockMs, isLocked, lockApp, scheduleIdleLock]);
+
+  // Web tab-switch / screen-sleep visibility auto-lock
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const doc = (
+      globalThis as unknown as {
+        document?: {
+          hidden?: boolean;
+          addEventListener?: (type: string, listener: () => void) => void;
+          removeEventListener?: (type: string, listener: () => void) => void;
+        };
+      }
+    ).document;
+    if (!doc || typeof doc.addEventListener !== 'function') return;
+    const handleVisibility = () => {
+      if (doc.hidden) {
+        if (backgroundedAtRef.current === null) {
+          backgroundedAtRef.current = Date.now();
+        }
+        if (appLockEnabled && autoLockMs === 0) {
+          lockApp();
+        }
+      } else {
+        const now = Date.now();
+        const shouldLockFromBg = shouldAutoLock(backgroundedAtRef.current, autoLockMs, now);
+        const shouldLockFromIdle = autoLockMs > 0 && now - lastActivityAtRef.current >= autoLockMs;
+        if (appLockEnabled && (shouldLockFromBg || shouldLockFromIdle)) {
+          lockApp();
+        }
+        backgroundedAtRef.current = null;
+      }
+    };
+    doc.addEventListener('visibilitychange', handleVisibility);
+    return () => doc.removeEventListener?.('visibilitychange', handleVisibility);
   }, [appLockEnabled, autoLockMs, lockApp]);
 
   const handleUnlock = async () => {
     if (isUnlocking) return;
+    Keyboard.dismiss();
     if (!pinRecord) {
       unlockApp();
       return;
@@ -145,12 +240,25 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
         pin: pinInput,
         stored: pinRecord,
         state: pinLockState,
-        hashPin: selectPinHashFn(pinRecord.hashHex),
+        hashPin: selectPinHashFn(pinRecord),
       });
       setPinLockState(result.nextState);
       if (result.ok) {
+        const enteredPin = pinInput;
         setPinInput('');
         setError(null);
+        // Transparently upgrade legacy 60k-iteration PINs to fast 3k-iteration PBKDF2
+        if (!pinRecord.kdfIterations || pinRecord.kdfIterations > PIN_KDF_ITERATIONS) {
+          void hashPinSalted(enteredPin, pinRecord.saltHex, PIN_KDF_ITERATIONS).then(
+            (fastHashHex) => {
+              enablePinLock({
+                saltHex: pinRecord.saltHex,
+                hashHex: fastHashHex,
+                kdfIterations: PIN_KDF_ITERATIONS,
+              });
+            }
+          );
+        }
         unlockApp();
         return;
       }
@@ -166,7 +274,15 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <View style={styles.root}>
+    <View
+      style={styles.root}
+      onStartShouldSetResponderCapture={() => {
+        if (appLockEnabled && !isLocked && autoLockMs > 0) {
+          scheduleIdleLock();
+        }
+        return false;
+      }}
+    >
       {children}
 
       {isBackgrounded && (

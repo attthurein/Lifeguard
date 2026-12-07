@@ -2,7 +2,7 @@
   "expo": {
     "name": "Lifeguard Finance",
     "slug": "lifeguard-finance",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "scheme": "lifeguard-finance",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,17 +16,32 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.lifeguardfinance.app",
+      "buildNumber": "2",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Use Face ID to quickly unlock Lifeguard Finance while keeping your local records protected."
       }
     },
     "android": {
       "package": "com.lifeguardfinance.app",
+      "versionCode": 2,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#101827"
-      }
+      },
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png",
+      "name": "Lifeguard Finance",
+      "shortName": "Lifeguard",
+      "themeColor": "#101827",
+      "backgroundColor": "#101827"
     },
     "plugins": [
       "expo-router",
@@ -41,6 +56,16 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "bugReportEmail": "thurein.netlab@gmail.com",
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "31a6a02a-9a04-4371-9833-87cb215b036a"
+      }
+    },
+    "owner": "attthureins-team"
   }
 }

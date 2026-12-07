@@ -33,16 +33,23 @@ export default function OnboardingScreen() {
   const { t } = useTranslation();
 
   const accounts = useFinancialStore((s) => s.accounts);
+  const existingDisplayName = useFinancialStore((s) => s.displayName);
+  const existingCurrencyCode = useFinancialStore((s) => s.currencyCode);
+  const existingHouseholdName = useFinancialStore((s) => s.householdName);
+  const existingDependentsCount = useFinancialStore((s) => s.dependentsCount);
   const completeOnboarding = useFinancialStore((s) => s.completeOnboarding);
   const addIncome = useFinancialStore((s) => s.addIncome);
   const addExpense = useFinancialStore((s) => s.addExpense);
   const upsertEmergencySavings = useFinancialStore((s) => s.upsertEmergencySavings);
 
   const [step, setStep] = useState(1);
-  const [displayName, setDisplayName] = useState('');
-  const [currencyCode, setCurrencyCode] = useState<SupportedCurrencyCode>('MMK');
-  const [householdName, setHouseholdName] = useState('');
-  const [dependents, setDependents] = useState('0');
+  const [displayName, setDisplayName] = useState(existingDisplayName);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [currencyCode, setCurrencyCode] = useState<SupportedCurrencyCode>(existingCurrencyCode);
+  const [householdName, setHouseholdName] = useState(
+    existingHouseholdName === 'My Household' ? '' : existingHouseholdName
+  );
+  const [dependents, setDependents] = useState(String(existingDependentsCount));
   const [incomeType, setIncomeType] = useState<IncomeType>('salary');
   const [incomeAccountId, setIncomeAccountId] = useState<string>('bank');
   const [incomeAmount, setIncomeAmount] = useState('');
@@ -77,6 +84,11 @@ export default function OnboardingScreen() {
   );
 
   const goStep = (next: number) => {
+    if (step === 3 && next > 3 && !displayName.trim()) {
+      setProfileError(t('onboarding.displayNameRequired'));
+      return;
+    }
+    setProfileError(null);
     setOpenDropdown('none');
     setStep(next);
   };
@@ -178,8 +190,14 @@ export default function OnboardingScreen() {
           <FormInput
             label={t('onboarding.displayName')}
             value={displayName}
-            onChangeText={setDisplayName}
+            onChangeText={(text) => {
+              setDisplayName(text);
+              if (profileError && text.trim()) {
+                setProfileError(null);
+              }
+            }}
             placeholder={t('onboarding.displayNamePlaceholder')}
+            error={profileError}
           />
           <SelectDropdown
             label={t('onboarding.currency')}
@@ -304,7 +322,7 @@ export default function OnboardingScreen() {
         </View>
       )}
 
-      {step > 1 && step < TOTAL_STEPS && (
+      {step > 3 && step < TOTAL_STEPS && (
         <PrimaryButton
           label={t('common.skip')}
           variant="ghost"

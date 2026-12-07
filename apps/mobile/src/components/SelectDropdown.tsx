@@ -191,7 +191,11 @@ export function SelectDropdown({
         </View>
       )}
 
-      <ScrollView nestedScrollEnabled style={{ maxHeight: maxListHeight }}>
+      <ScrollView
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        style={{ maxHeight: maxListHeight }}
+      >
         {filteredOptions.length === 0 ? (
           <View style={{ padding: spacing.md, alignItems: 'center' }}>
             <Text style={[typography.caption, { color: colors.textMuted }]}>—</Text>
@@ -265,9 +269,13 @@ export function SelectDropdown({
   );
 
   const windowHeight = Dimensions.get('window').height;
-  const topPosition = anchor ? anchor.y + anchor.height + 6 : 120;
-  const availableBelow = Math.max(150, windowHeight - topPosition - 24);
-  const overlayMaxHeight = Math.min(260, availableBelow);
+  const searchOverhead = searchable ? 64 : 0;
+  const minDesiredHeight = searchable ? 250 : 190;
+  const spaceBelow = anchor ? windowHeight - (anchor.y + anchor.height + 6) - 16 : 300;
+  const spaceAbove = anchor ? anchor.y - 6 - 16 : 300;
+  const openUpward = Boolean(anchor) && spaceBelow < minDesiredHeight && spaceAbove > spaceBelow;
+  const availableSpace = openUpward ? spaceAbove : spaceBelow;
+  const overlayMaxHeight = Math.max(120, Math.min(260, availableSpace - searchOverhead));
 
   return (
     <View style={{ gap: spacing.xs }}>
@@ -354,12 +362,19 @@ export function SelectDropdown({
               style={[
                 styles.floatingMenuWrap,
                 anchor
-                  ? {
-                      position: 'absolute',
-                      top: topPosition,
-                      left: anchor.x,
-                      width: anchor.width,
-                    }
+                  ? openUpward
+                    ? {
+                        position: 'absolute',
+                        bottom: windowHeight - anchor.y + 6,
+                        left: anchor.x,
+                        width: anchor.width,
+                      }
+                    : {
+                        position: 'absolute',
+                        top: anchor.y + anchor.height + 6,
+                        left: anchor.x,
+                        width: anchor.width,
+                      }
                   : styles.centeredFallback,
               ]}
             >

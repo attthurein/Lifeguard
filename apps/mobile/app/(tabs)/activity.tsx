@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Pencil, Search, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import type { ExpenseType, IncomeType } from '@lifeguard/contracts';
+import type { ExpenseType, IncomeType, SupportedCurrencyCode } from '@lifeguard/contracts';
 import { calculateNetCashflow } from '@lifeguard/calculations';
 import { BottomSheetModal } from '../../src/components/BottomSheetModal';
 import { Card } from '../../src/components/Card';
@@ -42,6 +42,7 @@ import {
 } from '../../src/utils/analytics';
 import type { CategoryItem } from '../../src/utils/categories';
 import { minorAmountToInputString, parseDisplayAmountToMinor } from '../../src/utils/formatMoney';
+import { ISO_CURRENCY_DROPDOWN_OPTIONS } from '../../src/utils/multiCurrency';
 
 type ActivityFilter = 'all' | 'income' | 'expense' | 'transfer';
 type ActivitySection = 'records' | 'analytics' | 'plan';
@@ -75,9 +76,10 @@ export default function ActivityScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [modalMode, setModalMode] = useState<'none' | 'income' | 'expense' | 'transfer'>('none');
   const [openDropdown, setOpenDropdown] = useState<
-    'none' | 'account' | 'category' | 'fromAccount' | 'toAccount' | 'filterCategory'
+    'none' | 'account' | 'category' | 'fromAccount' | 'toAccount' | 'filterCategory' | 'currency'
   >('none');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [entryCurrency, setEntryCurrency] = useState<SupportedCurrencyCode>(currencyCode);
 
   // Income / Expense fields
   const [title, setTitle] = useState('');
@@ -213,6 +215,7 @@ export default function ActivityScreen() {
   const openCreateModal = (kind: 'income' | 'expense') => {
     setEditingId(null);
     setOpenDropdown('none');
+    setEntryCurrency(currencyCode);
     setTitle('');
     setAmountInput('');
     setDateInput(new Date().toISOString().slice(0, 10));
@@ -226,6 +229,7 @@ export default function ActivityScreen() {
   const openCreateTransferModal = () => {
     setEditingId(null);
     setOpenDropdown('none');
+    setEntryCurrency(currencyCode);
     const defaultFrom = selectedAccountKey ?? 'bank';
     const defaultTo = defaultFrom === 'cash' ? 'bank' : 'cash';
     setFromAccountKey(defaultFrom);
@@ -240,6 +244,7 @@ export default function ActivityScreen() {
   const openEditIncomeModal = (item: LocalIncomeItem) => {
     setEditingId(item.id);
     setOpenDropdown('none');
+    setEntryCurrency(item.currencyCode);
     setTitle(item.name);
     setAmountInput(minorAmountToInputString(item.amountMinor, item.currencyCode));
     setDateInput(item.date);
@@ -252,6 +257,7 @@ export default function ActivityScreen() {
   const openEditExpenseModal = (item: LocalExpenseItem) => {
     setEditingId(item.id);
     setOpenDropdown('none');
+    setEntryCurrency(item.currencyCode);
     setTitle(item.description);
     setAmountInput(minorAmountToInputString(item.amountMinor, item.currencyCode));
     setDateInput(item.date);
@@ -265,6 +271,7 @@ export default function ActivityScreen() {
   const openEditTransferModal = (item: LocalTransferItem) => {
     setEditingId(item.id);
     setOpenDropdown('none');
+    setEntryCurrency(item.currencyCode);
     setFromAccountKey(item.fromAccountId);
     setToAccountKey(item.toAccountId);
     setAmountInput(minorAmountToInputString(item.amountMinor, item.currencyCode));
@@ -294,7 +301,7 @@ export default function ActivityScreen() {
         setError(t('activity.sameAccountError'));
         return;
       }
-      const minor = parseDisplayAmountToMinor(amountInput, currencyCode);
+      const minor = parseDisplayAmountToMinor(amountInput, entryCurrency);
       if (!minor || minor <= 0n) {
         setError(t('common.invalidAmount'));
         return;
@@ -305,6 +312,7 @@ export default function ActivityScreen() {
           fromAccountId: fromAccountKey,
           toAccountId: toAccountKey,
           amountMinor: minor,
+          currencyCode: entryCurrency,
           note: transferNote.trim() || undefined,
           date: safeDate,
         });
@@ -314,7 +322,7 @@ export default function ActivityScreen() {
           fromAccountId: fromAccountKey,
           toAccountId: toAccountKey,
           amountMinor: minor,
-          currencyCode,
+          currencyCode: entryCurrency,
           note: transferNote.trim() || undefined,
           date: safeDate,
         });
@@ -329,7 +337,7 @@ export default function ActivityScreen() {
       setError(t('common.requiredField'));
       return;
     }
-    const minor = parseDisplayAmountToMinor(amountInput, currencyCode);
+    const minor = parseDisplayAmountToMinor(amountInput, entryCurrency);
     if (!minor || minor <= 0n) {
       setError(t('common.invalidAmount'));
       return;
@@ -355,6 +363,7 @@ export default function ActivityScreen() {
           incomeType,
           accountId: chosenAccountKey,
           amountMinor: minor,
+          currencyCode: entryCurrency,
           date: safeDate,
         });
       } else {
@@ -364,7 +373,7 @@ export default function ActivityScreen() {
           incomeType,
           accountId: chosenAccountKey,
           amountMinor: minor,
-          currencyCode,
+          currencyCode: entryCurrency,
           frequency: 'monthly',
           isActive: true,
           date: safeDate,
@@ -378,6 +387,7 @@ export default function ActivityScreen() {
           accountId: chosenAccountKey,
           expenseType,
           amountMinor: minor,
+          currencyCode: entryCurrency,
           date: safeDate,
         });
       } else {
@@ -388,7 +398,7 @@ export default function ActivityScreen() {
           accountId: chosenAccountKey,
           expenseType,
           amountMinor: minor,
-          currencyCode,
+          currencyCode: entryCurrency,
           date: safeDate,
         });
       }
@@ -999,52 +1009,75 @@ export default function ActivityScreen() {
                 </View>
               )}
 
-              <View style={{ flex: 1 }}>
-                <Text style={[typography.bodyLarge, { color: colors.textPrimary, fontWeight: '500' }]}>
-                  {row.title}
-                </Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>{row.subtitle}</Text>
+              <View style={styles.txBody}>
+                <View style={styles.txTopLine}>
+                  <Text
+                    numberOfLines={2}
+                    style={[
+                      typography.bodyLarge,
+                      { color: colors.textPrimary, fontWeight: '600', flex: 1 },
+                    ]}
+                  >
+                    {row.title}
+                  </Text>
+                  <MoneyAmount
+                    amountMinor={row.amountMinor}
+                    currencyCode={row.currencyCode}
+                    size="small"
+                    showSign={row.kind !== 'transfer'}
+                    color={
+                      row.kind === 'income'
+                        ? colors.success
+                        : row.kind === 'transfer'
+                          ? colors.primary
+                          : colors.textPrimary
+                    }
+                  />
+                </View>
+
+                <View style={styles.txBottomLine}>
+                  <Text
+                    numberOfLines={2}
+                    style={[typography.caption, { color: colors.textMuted, flex: 1 }]}
+                  >
+                    {row.subtitle}
+                  </Text>
+
+                  <View style={styles.txActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.edit')}
+                      onPress={() => {
+                        if (row.kind === 'income') {
+                          openEditIncomeModal(row.rawIncome);
+                        } else if (row.kind === 'expense') {
+                          openEditExpenseModal(row.rawExpense);
+                        } else {
+                          openEditTransferModal(row.rawTransfer);
+                        }
+                      }}
+                      style={[
+                        styles.txActionBtn,
+                        { backgroundColor: colors.secondaryBackground, borderRadius: radius.input },
+                      ]}
+                    >
+                      <Pencil size={14} color={colors.primary} />
+                    </Pressable>
+
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.delete')}
+                      onPress={() => setPendingDelete({ kind: row.kind, id: row.id })}
+                      style={[
+                        styles.txActionBtn,
+                        { backgroundColor: colors.secondaryBackground, borderRadius: radius.input },
+                      ]}
+                    >
+                      <Trash2 size={14} color={colors.textMuted} />
+                    </Pressable>
+                  </View>
+                </View>
               </View>
-
-              <MoneyAmount
-                amountMinor={row.amountMinor}
-                currencyCode={row.currencyCode}
-                size="small"
-                showSign={row.kind !== 'transfer'}
-                color={
-                  row.kind === 'income'
-                    ? colors.success
-                    : row.kind === 'transfer'
-                      ? colors.primary
-                      : colors.textPrimary
-                }
-              />
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('common.edit')}
-                onPress={() => {
-                  if (row.kind === 'income') {
-                    openEditIncomeModal(row.rawIncome);
-                  } else if (row.kind === 'expense') {
-                    openEditExpenseModal(row.rawExpense);
-                  } else {
-                    openEditTransferModal(row.rawTransfer);
-                  }
-                }}
-                style={{ padding: 6 }}
-              >
-                <Pencil size={16} color={colors.primary} />
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('common.delete')}
-                onPress={() => setPendingDelete({ kind: row.kind, id: row.id })}
-                style={{ padding: 6 }}
-              >
-                <Trash2 size={16} color={colors.textMuted} />
-              </Pressable>
             </View>
           ))}
         </Card>
@@ -1085,8 +1118,18 @@ export default function ActivityScreen() {
                 setError(null);
               }}
             />
+            <SelectDropdown
+              label={t('currency.selectCurrency')}
+              value={entryCurrency}
+              options={ISO_CURRENCY_DROPDOWN_OPTIONS}
+              searchable
+              searchPlaceholder={t('profile.searchCurrency')}
+              isOpen={openDropdown === 'currency'}
+              onToggle={(next) => setOpenDropdown(next ? 'currency' : 'none')}
+              onChange={(val) => setEntryCurrency(val as SupportedCurrencyCode)}
+            />
             <FormInput
-              label={`${t('activity.amount')} (${currencyCode})`}
+              label={`${t('activity.amount')} (${entryCurrency})`}
               value={amountInput}
               onChangeText={setAmountInput}
               keyboardType="decimal-pad"
@@ -1130,8 +1173,18 @@ export default function ActivityScreen() {
               value={title}
               onChangeText={setTitle}
             />
+            <SelectDropdown
+              label={t('currency.selectCurrency')}
+              value={entryCurrency}
+              options={ISO_CURRENCY_DROPDOWN_OPTIONS}
+              searchable
+              searchPlaceholder={t('profile.searchCurrency')}
+              isOpen={openDropdown === 'currency'}
+              onToggle={(next) => setOpenDropdown(next ? 'currency' : 'none')}
+              onChange={(val) => setEntryCurrency(val as SupportedCurrencyCode)}
+            />
             <FormInput
-              label={`${t('activity.amount')} (${currencyCode})`}
+              label={`${t('activity.amount')} (${entryCurrency})`}
               value={amountInput}
               onChangeText={setAmountInput}
               keyboardType="decimal-pad"
@@ -1272,14 +1325,44 @@ const styles = StyleSheet.create({
   },
   txRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingHorizontal: 14,
     paddingVertical: 14,
+  },
+  txBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 6,
+  },
+  txTopLine: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  txBottomLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  txActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  txActionBtn: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   txIcon: {
     width: 38,
     height: 38,
+    marginTop: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

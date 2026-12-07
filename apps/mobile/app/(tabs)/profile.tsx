@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import Constants from 'expo-constants';
+import { Keyboard, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   AlertTriangle,
   Bell,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -43,6 +45,7 @@ import { FormInput } from '../../src/components/FormInput';
 import { OfflineIndicator } from '../../src/components/OfflineIndicator';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { ScreenContainer } from '../../src/components/ScreenContainer';
+import { ExchangeRatesModal } from '../../src/features/profile/ExchangeRatesModal';
 import { SelectDropdown } from '../../src/components/SelectDropdown';
 import { GoogleDriveBackupModal } from '../../src/features/profile/GoogleDriveBackupModal';
 import { isValidPinFormat, verifyPinWithThrottling } from '../../src/security/appLock';
@@ -52,7 +55,7 @@ import {
   authenticateWithBiometrics,
   getBiometricCapabilities,
 } from '../../src/security/biometricAuth';
-import { generateCsprngHex } from '../../src/security/universalCrypto';
+import { generateCsprngHex, PIN_KDF_ITERATIONS } from '../../src/security/universalCrypto';
 import {
   exportEncryptedBackupJson,
   importEncryptedBackupJson,
@@ -138,6 +141,7 @@ export default function ProfileScreen() {
   const completeOnboarding = useFinancialStore((s) => s.completeOnboarding);
   const setCurrencyCode = useFinancialStore((s) => s.setCurrencyCode);
   const loadSampleTestData = useFinancialStore((s) => s.loadSampleTestData);
+  const clearSampleTestData = useFinancialStore((s) => s.clearSampleTestData);
   const exportSnapshotJson = useFinancialStore((s) => s.exportSnapshotJson);
   const importSnapshotJson = useFinancialStore((s) => s.importSnapshotJson);
   const clearAllFinancialData = useFinancialStore((s) => s.clearAllFinancialData);
@@ -155,6 +159,19 @@ export default function ProfileScreen() {
   const recurringRules = useFinancialStore((s) => s.recurringRules);
   const addCustomAccount = useFinancialStore((s) => s.addCustomAccount);
   const removeCustomAccount = useFinancialStore((s) => s.removeCustomAccount);
+  const hasSampleData =
+    incomes.some((i) => i.id.startsWith('sample-')) ||
+    expenses.some((e) => e.id.startsWith('sample-')) ||
+    transfers.some((tr) => tr.id.startsWith('sample-')) ||
+    assets.some(
+      (a) =>
+        a.id.startsWith('sample-') ||
+        (a.id === 'emergency-liquid-savings' && a.name === 'Emergency Bank Savings')
+    ) ||
+    liabilities.some((l) => l.id.startsWith('sample-')) ||
+    savingsGoals.some((g) => g.id.startsWith('sample-')) ||
+    policies.some((p) => p.id.startsWith('sample-')) ||
+    recurringRules.some((r) => r.id.startsWith('sample-'));
 
   // Modals
   const [activeModal, setActiveModal] = useState<
@@ -164,6 +181,7 @@ export default function ProfileScreen() {
     | 'categories'
     | 'accounts'
     | 'currency'
+    | 'exchangeRates'
     | 'theme'
     | 'pin'
     | 'verifyDisablePin'
@@ -218,6 +236,8 @@ export default function ProfileScreen() {
 
   // PIN & Biometrics state
   const [newPin, setNewPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
 
@@ -233,6 +253,7 @@ export default function ProfileScreen() {
 
   // Backup / Restore state
   const [backupPassword, setBackupPassword] = useState('');
+  const [backupConfirmPassword, setBackupConfirmPassword] = useState('');
   const [backupError, setBackupError] = useState<string | null>(null);
   const [backupLoadingLabel, setBackupLoadingLabel] = useState<string | null>(null);
   const [exportedPreview, setExportedPreview] = useState<string | null>(null);
@@ -265,46 +286,69 @@ export default function ProfileScreen() {
   };
 
   const handleEnablePin = async () => {
-    if (!isValidPinFormat(newPin)) {
+    const cleanPin = newPin.trim();
+    const cleanConfirm = confirmPin.trim();
+    if (!isValidPinFormat(cleanPin)) {
       setPinError(t('security.pinFormatError'));
       return;
     }
-    const saltHex = generateCsprngHex(16);
-    const hashHex = await hashPinSalted(newPin, saltHex);
-    enablePinLock({ saltHex, hashHex });
-    setNewPin('');
-    setPinError(null);
-    setActiveModal('none');
-    showToast(t('security.pinEnabled'), 'success');
+    if (cleanPin !== cleanConfirm) {
+      setPinError(t('security.pinMismatchError'));
+      return;
+    }
+    try {
+      Keyboard.dismiss();
+      setSavingPin(true);
+      setPinError(null);
+      const saltHex = generateCsprngHex(16);
+      const hashHex = await hashPinSalted(cleanPin, saltHex, PIN_KDF_ITERATIONS);
+      enablePinLock({ saltHex, hashHex, kdfIterations: PIN_KDF_ITERATIONS });
+      setNewPin('');
+      setConfirmPin('');
+      setPinError(null);
+      setActiveModal('none');
+      showToast(t('security.pinEnabled'), 'success');
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : 'Failed to save PIN.');
+    } finally {
+      setSavingPin(false);
+    }
   };
 
   const handleConfirmDisablePin = async () => {
+    if (savingPin) return;
+    Keyboard.dismiss();
     if (!pinRecord) {
       disablePinLock();
       setActiveModal('none');
       return;
     }
-    const res = await verifyPinWithThrottling({
-      pin: verifyPinInput,
-      stored: pinRecord,
-      state: pinLockState,
-      hashPin: selectPinHashFn(pinRecord.hashHex),
-    });
-    setPinLockState(res.nextState);
-    if (res.ok) {
-      disablePinLock();
-      setVerifyPinInput('');
-      setVerifyPinError(null);
-      setActiveModal('none');
-      showToast(t('security.pinDisabled'), 'info');
-      return;
-    }
-    if (res.remainingLockoutMs > 0) {
-      setVerifyPinError(
-        t('security.pinThrottled', { seconds: Math.ceil(res.remainingLockoutMs / 1000) })
-      );
-    } else {
-      setVerifyPinError(t('security.pinIncorrect'));
+    try {
+      setSavingPin(true);
+      const res = await verifyPinWithThrottling({
+        pin: verifyPinInput,
+        stored: pinRecord,
+        state: pinLockState,
+        hashPin: selectPinHashFn(pinRecord),
+      });
+      setPinLockState(res.nextState);
+      if (res.ok) {
+        disablePinLock();
+        setVerifyPinInput('');
+        setVerifyPinError(null);
+        setActiveModal('none');
+        showToast(t('security.pinDisabled'), 'info');
+        return;
+      }
+      if (res.remainingLockoutMs > 0) {
+        setVerifyPinError(
+          t('security.pinThrottled', { seconds: Math.ceil(res.remainingLockoutMs / 1000) })
+        );
+      } else {
+        setVerifyPinError(t('security.pinIncorrect'));
+      }
+    } finally {
+      setSavingPin(false);
     }
   };
 
@@ -540,6 +584,10 @@ export default function ProfileScreen() {
   };
 
   const handleCreateBackup = async () => {
+    if (backupPassword !== backupConfirmPassword) {
+      setBackupError(t('security.backupPasswordMismatch'));
+      return;
+    }
     try {
       setBackupError(null);
       setBackupLoadingLabel(t('security.backupAction'));
@@ -550,12 +598,15 @@ export default function ProfileScreen() {
       setExportedPreview(encryptedJson);
       setLastBackupAt(new Date().toISOString().slice(0, 16).replace('T', ' '));
       setBackupPassword('');
+      setBackupConfirmPassword('');
       showToast(t('security.backupSuccess'), 'success');
     } catch (err) {
       if (err instanceof BackupError) {
         setBackupError(err.message);
       } else {
-        setBackupError('Failed to create encrypted backup.');
+        setBackupError(
+          err instanceof Error ? err.message : 'Failed to create encrypted backup.'
+        );
       }
     } finally {
       setBackupLoadingLabel(null);
@@ -732,6 +783,25 @@ export default function ProfileScreen() {
                 {currencyCode}
               </Text>
             </View>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setActiveModal('exchangeRates')}
+            style={[styles.listRow, { borderBottomWidth: 1, borderBottomColor: colors.border }]}
+          >
+            <IconBadge bg="rgba(115, 169, 255, 0.16)">
+              <SlidersHorizontal size={18} color={colors.primary} />
+            </IconBadge>
+            <View style={{ flex: 1 }}>
+              <Text style={[typography.bodyLarge, { color: colors.textPrimary }]}>
+                {t('currency.exchangeRatesTitle')}
+              </Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                {t('currency.exchangeRatesSubtitle')}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.textMuted} />
           </Pressable>
 
           <View style={styles.listRow}>
@@ -1141,15 +1211,20 @@ export default function ProfileScreen() {
         <Card style={styles.groupCard}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push('/onboarding')}
+            onPress={() => router.push('/help')}
             style={[styles.listRow, { borderBottomWidth: 1, borderBottomColor: colors.border }]}
           >
-            <IconBadge bg="rgba(129, 148, 178, 0.16)">
-              <SlidersHorizontal size={18} color={colors.textSecondary} />
+            <IconBadge bg="rgba(56, 217, 169, 0.16)">
+              <BookOpen size={18} color={colors.accent} />
             </IconBadge>
-            <Text style={[typography.body, { color: colors.textSecondary, flex: 1 }]}>
-              {t('profile.rerunOnboarding')}
-            </Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[typography.bodyLarge, { color: colors.textPrimary, fontWeight: '600' }]}>
+                {t('manual.title')}
+              </Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                {t('manual.rowSubtitle')}
+              </Text>
+            </View>
             <ChevronRight size={18} color={colors.textMuted} />
           </Pressable>
 
@@ -1159,7 +1234,10 @@ export default function ProfileScreen() {
               loadSampleTestData();
               showToast(t('profile.sampleDataLoaded'), 'success');
             }}
-            style={styles.listRow}
+            style={[
+              styles.listRow,
+              hasSampleData && { borderBottomWidth: 1, borderBottomColor: colors.border },
+            ]}
           >
             <IconBadge bg="rgba(129, 148, 178, 0.16)">
               <Database size={18} color={colors.textSecondary} />
@@ -1169,10 +1247,42 @@ export default function ProfileScreen() {
             </Text>
             <ChevronRight size={18} color={colors.textMuted} />
           </Pressable>
+
+          {hasSampleData && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                clearSampleTestData();
+                showToast(t('profile.sampleDataCleared'), 'info');
+              }}
+              style={styles.listRow}
+            >
+              <IconBadge bg="rgba(255, 180, 84, 0.16)">
+                <Trash2 size={18} color={colors.warning} />
+              </IconBadge>
+              <Text style={[typography.body, { color: colors.warning, fontWeight: '600', flex: 1 }]}>
+                {t('profile.clearSampleData')}
+              </Text>
+              <ChevronRight size={18} color={colors.warning} />
+            </Pressable>
+          )}
         </Card>
       </View>
 
       <OfflineIndicator />
+
+      <Text
+        style={[
+          typography.caption,
+          { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xs },
+        ]}
+      >
+        {`Lifeguard Finance v${Constants.expoConfig?.version ?? '0.2.0'} (Build ${
+          Platform.OS === 'ios'
+            ? (Constants.expoConfig?.ios?.buildNumber ?? '2')
+            : (Constants.expoConfig?.android?.versionCode ?? 2)
+        })`}
+      </Text>
 
       {/* EDIT PROFILE MODAL */}
       <BottomSheetModal
@@ -1438,9 +1548,21 @@ export default function ProfileScreen() {
         title={t('profile.currency')}
         onClose={() => setActiveModal('none')}
       >
+        <Text style={[typography.caption, { color: colors.textSecondary }]}>
+          {t('profile.currencySwitchHint')}
+        </Text>
         <SelectDropdown
           value={currencyCode}
-          options={ISO_CURRENCY_OPTIONS}
+          options={ISO_CURRENCY_OPTIONS.map((opt) => {
+            const count =
+              incomes.filter((i) => i.currencyCode === opt.value).length +
+              expenses.filter((e) => e.currencyCode === opt.value).length +
+              assets.filter((a) => a.currencyCode === opt.value).length +
+              liabilities.filter((l) => l.currencyCode === opt.value).length;
+            return count > 0
+              ? { ...opt, subtitle: `${opt.subtitle ?? ''} • ${count}` }
+              : opt;
+          })}
           isOpen
           inline
           hideTrigger
@@ -1453,6 +1575,11 @@ export default function ProfileScreen() {
           }}
         />
       </BottomSheetModal>
+
+      <ExchangeRatesModal
+        visible={activeModal === 'exchangeRates'}
+        onClose={() => setActiveModal('none')}
+      />
 
       {/* THEME MODAL */}
       <BottomSheetModal
@@ -2168,7 +2295,12 @@ export default function ProfileScreen() {
       <BottomSheetModal
         visible={activeModal === 'pin'}
         title={t('security.enablePin')}
-        onClose={() => setActiveModal('none')}
+        onClose={() => {
+          setNewPin('');
+          setConfirmPin('');
+          setPinError(null);
+          setActiveModal('none');
+        }}
       >
         <Text style={[typography.caption, { color: colors.textSecondary }]}>
           {t('security.biometricNote')}
@@ -2176,12 +2308,29 @@ export default function ProfileScreen() {
         <FormInput
           label={t('security.setPinLabel')}
           value={newPin}
-          onChangeText={setNewPin}
+          onChangeText={(val) => {
+            setNewPin(val.replace(/[^0-9]/g, '').slice(0, 8));
+            if (pinError) setPinError(null);
+          }}
+          keyboardType="number-pad"
+          secureTextEntry
+        />
+        <FormInput
+          label={t('security.confirmPinLabel')}
+          value={confirmPin}
+          onChangeText={(val) => {
+            setConfirmPin(val.replace(/[^0-9]/g, '').slice(0, 8));
+            if (pinError) setPinError(null);
+          }}
           keyboardType="number-pad"
           secureTextEntry
           error={pinError}
         />
-        <PrimaryButton label={t('common.save')} onPress={() => void handleEnablePin()} />
+        <PrimaryButton
+          label={savingPin ? t('common.loading') : t('common.save')}
+          disabled={savingPin}
+          onPress={() => void handleEnablePin()}
+        />
       </BottomSheetModal>
 
       {/* VERIFY CURRENT PIN BEFORE DISABLING */}
@@ -2209,7 +2358,8 @@ export default function ProfileScreen() {
             style={{ flex: 1 }}
           />
           <PrimaryButton
-            label={t('security.disablePin')}
+            label={savingPin ? t('common.loading') : t('security.disablePin')}
+            disabled={savingPin}
             onPress={() => void handleConfirmDisablePin()}
             style={{ flex: 1 }}
           />
@@ -2281,7 +2431,12 @@ export default function ProfileScreen() {
       <BottomSheetModal
         visible={activeModal === 'backup'}
         title={t('security.backupAction')}
-        onClose={() => setActiveModal('none')}
+        onClose={() => {
+          setBackupPassword('');
+          setBackupConfirmPassword('');
+          setBackupError(null);
+          setActiveModal('none');
+        }}
       >
         <Text style={[typography.caption, { color: colors.warning }]}>
           {t('security.backupWarning')}
@@ -2289,7 +2444,19 @@ export default function ProfileScreen() {
         <FormInput
           label={t('security.backupPasswordLabel')}
           value={backupPassword}
-          onChangeText={setBackupPassword}
+          onChangeText={(val) => {
+            setBackupPassword(val);
+            if (backupError) setBackupError(null);
+          }}
+          secureTextEntry
+        />
+        <FormInput
+          label={t('security.backupConfirmPasswordLabel')}
+          value={backupConfirmPassword}
+          onChangeText={(val) => {
+            setBackupConfirmPassword(val);
+            if (backupError) setBackupError(null);
+          }}
           secureTextEntry
           error={backupError}
         />

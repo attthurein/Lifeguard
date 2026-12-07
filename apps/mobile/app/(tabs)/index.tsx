@@ -1,17 +1,21 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   Receipt,
+  RefreshCw,
   ShieldCheck,
   TrendingUp,
   Wallet,
 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import { BottomSheetModal } from '../../src/components/BottomSheetModal';
 import { Card } from '../../src/components/Card';
 import { IncomeExpenseBar } from '../../src/components/IncomeExpenseBar';
 import { MoneyAmount } from '../../src/components/MoneyAmount';
@@ -19,10 +23,16 @@ import { OfflineIndicator } from '../../src/components/OfflineIndicator';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { ProgressBar } from '../../src/components/ProgressBar';
 import { ScreenContainer } from '../../src/components/ScreenContainer';
+import { ExchangeRatesModal } from '../../src/features/profile/ExchangeRatesModal';
 import { computeFinancialSnapshot } from '../../src/services/financialSnapshot';
 import { useAppStore } from '../../src/store/useAppStore';
 import { useFinancialStore } from '../../src/store/useFinancialStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
+import { getCurrencyMeta } from '../../src/utils/formatMoney';
+import {
+  convertMinorAmount,
+  summarizeCurrenciesInUse,
+} from '../../src/utils/multiCurrency';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -35,25 +45,121 @@ export default function HomeScreen() {
 
   const displayName = useFinancialStore((s) => s.displayName);
   const currencyCode = useFinancialStore((s) => s.currencyCode);
+  const setCurrencyCode = useFinancialStore((s) => s.setCurrencyCode);
   const emergencyTargetMonths = useFinancialStore((s) => s.emergencyTargetMonths);
   const incomes = useFinancialStore((s) => s.incomes);
   const expenses = useFinancialStore((s) => s.expenses);
+  const transfers = useFinancialStore((s) => s.transfers);
   const assets = useFinancialStore((s) => s.assets);
   const liabilities = useFinancialStore((s) => s.liabilities);
-  const loadSampleTestData = useFinancialStore((s) => s.loadSampleTestData);
+  const customExchangeRates = useFinancialStore((s) => s.customExchangeRates);
+  const showConsolidatedCurrencies = useFinancialStore((s) => s.showConsolidatedCurrencies);
+  const setShowConsolidatedCurrencies = useFinancialStore((s) => s.setShowConsolidatedCurrencies);
 
-  const snapshot = useMemo(
+  const [currencyModalOpen, setCurrencyModalOpen] = useState(false);
+  const [ratesModalOpen, setRatesModalOpen] = useState(false);
+
+  const currenciesInUse = useMemo(
     () =>
-      computeFinancialSnapshot({
-        currencyCode,
-        incomes: incomes.filter((i) => i.currencyCode === currencyCode),
-        expenses: expenses.filter((e) => e.currencyCode === currencyCode),
-        assets: assets.filter((a) => a.currencyCode === currencyCode),
-        liabilities: liabilities.filter((l) => l.currencyCode === currencyCode),
-        emergencyTargetMonths,
+      summarizeCurrenciesInUse({
+        activeCurrency: currencyCode,
+        incomes,
+        expenses,
+        transfers,
+        assets,
+        liabilities,
       }),
-    [currencyCode, incomes, expenses, assets, liabilities, emergencyTargetMonths]
+    [currencyCode, incomes, expenses, transfers, assets, liabilities]
   );
+
+  const nonEmptyCurrencies = useMemo(
+    () => currenciesInUse.filter((c) => c.count > 0),
+    [currenciesInUse]
+  );
+  const hasMultipleCurrencies = nonEmptyCurrencies.length > 1;
+  const isConsolidated = hasMultipleCurrencies && showConsolidatedCurrencies;
+
+  const snapshot = useMemo(() => {
+    if (isConsolidated) {
+      return computeFinancialSnapshot({
+        currencyCode,
+        incomes: incomes.map((i) => ({
+          ...i,
+          currencyCode,
+          amountMinor: convertMinorAmount(
+            i.amountMinor,
+            i.currencyCode,
+            currencyCode,
+            customExchangeRates
+          ),
+        })),
+        expenses: expenses.map((e) => ({
+          ...e,
+          currencyCode,
+          amountMinor: convertMinorAmount(
+            e.amountMinor,
+            e.currencyCode,
+            currencyCode,
+            customExchangeRates
+          ),
+        })),
+        assets: assets.map((a) => ({
+          ...a,
+          currencyCode,
+          estimatedValueMinor: convertMinorAmount(
+            a.estimatedValueMinor,
+            a.currencyCode,
+            currencyCode,
+            customExchangeRates
+          ),
+          estimatedSaleMinor:
+            a.estimatedSaleMinor !== undefined
+              ? convertMinorAmount(
+                  a.estimatedSaleMinor,
+                  a.currencyCode,
+                  currencyCode,
+                  customExchangeRates
+                )
+              : undefined,
+        })),
+        liabilities: liabilities.map((l) => ({
+          ...l,
+          currencyCode,
+          outstandingMinor: convertMinorAmount(
+            l.outstandingMinor,
+            l.currencyCode,
+            currencyCode,
+            customExchangeRates
+          ),
+          monthlyPaymentMinor: convertMinorAmount(
+            l.monthlyPaymentMinor,
+            l.currencyCode,
+            currencyCode,
+            customExchangeRates
+          ),
+        })),
+        emergencyTargetMonths,
+      });
+    }
+
+    return computeFinancialSnapshot({
+      currencyCode,
+      incomes: incomes.filter((i) => i.currencyCode === currencyCode),
+      expenses: expenses.filter((e) => e.currencyCode === currencyCode),
+      assets: assets.filter((a) => a.currencyCode === currencyCode),
+      liabilities: liabilities.filter((l) => l.currencyCode === currencyCode),
+      emergencyTargetMonths,
+    });
+  }, [
+    isConsolidated,
+    currencyCode,
+    incomes,
+    expenses,
+    assets,
+    liabilities,
+    customExchangeRates,
+    emergencyTargetMonths,
+  ]);
 
   const progress = snapshot.emergencyFund.progressPct ?? 0;
   const statusTone =
@@ -84,23 +190,29 @@ export default function HomeScreen() {
           : t('home.statusNeedsAttention');
 
   const recentItems = [
-    ...incomes.slice(0, 2).map((i) => ({
-      id: i.id,
-      title: i.name,
-      date: i.date,
-      amountMinor: i.amountMinor,
-      currencyCode: i.currencyCode,
-      isIncome: true,
-    })),
-    ...expenses.slice(0, 3).map((e) => ({
-      id: e.id,
-      title: e.description,
-      date: e.date,
-      amountMinor: -e.amountMinor,
-      currencyCode: e.currencyCode,
-      isIncome: false,
-    })),
-  ].slice(0, 4);
+    ...incomes
+      .filter((i) => isConsolidated || i.currencyCode === currencyCode)
+      .map((i) => ({
+        id: i.id,
+        title: i.name,
+        date: i.date,
+        amountMinor: i.amountMinor,
+        currencyCode: i.currencyCode,
+        isIncome: true,
+      })),
+    ...expenses
+      .filter((e) => isConsolidated || e.currencyCode === currencyCode)
+      .map((e) => ({
+        id: e.id,
+        title: e.description,
+        date: e.date,
+        amountMinor: -e.amountMinor,
+        currencyCode: e.currencyCode,
+        isIncome: false,
+      })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 4);
 
   return (
     <ScreenContainer
@@ -141,32 +253,85 @@ export default function HomeScreen() {
 
       {/* HERO NET WORTH CARD */}
       <Card elevated style={{ gap: spacing.md }}>
-        <View style={styles.rowBetween}>
-          <Text style={[typography.body, { color: colors.textSecondary, fontWeight: '600' }]}>
-            {t('home.totalNetWorth')}
-          </Text>
-          <View
+        <View style={styles.netWorthHeader}>
+          <Text
             style={[
-              styles.pillBadge,
-              {
-                backgroundColor: colors.secondaryBackground,
-                borderColor: colors.border,
-                borderRadius: radius.full,
-              },
+              typography.body,
+              { color: colors.textSecondary, fontWeight: '600', flexShrink: 1 },
             ]}
           >
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>
-              {currencyCode}
-            </Text>
+            {t('home.totalNetWorth')}
+          </Text>
+          <View style={styles.currencyPillGroup}>
+            {hasMultipleCurrencies && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowConsolidatedCurrencies(!showConsolidatedCurrencies)}
+                style={[
+                  styles.pillBadge,
+                  {
+                    backgroundColor: isConsolidated
+                      ? colors.primary
+                      : colors.secondaryBackground,
+                    borderColor: isConsolidated ? colors.primary : colors.border,
+                    borderRadius: radius.full,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    typography.caption,
+                    {
+                      color: isConsolidated ? '#FFFFFF' : colors.textSecondary,
+                      fontWeight: '600',
+                    },
+                  ]}
+                >
+                  {isConsolidated ? t('currency.allCombinedShort') : t('currency.singleOnlyShort')}
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setCurrencyModalOpen(true)}
+              style={[
+                styles.pillBadge,
+                styles.currencySwitcherBtn,
+                {
+                  backgroundColor: colors.secondaryBackground,
+                  borderColor: colors.border,
+                  borderRadius: radius.full,
+                },
+              ]}
+            >
+              <Text style={[typography.caption, { color: colors.textPrimary, fontWeight: '700' }]}>
+                {currencyCode}
+              </Text>
+              <ChevronDown size={13} color={colors.textSecondary} />
+            </Pressable>
           </View>
         </View>
 
-        <MoneyAmount
-          amountMinor={snapshot.netWorth.netWorthMinor}
-          currencyCode={currencyCode}
-          size="large"
-          color={snapshot.netWorth.netWorthMinor >= 0n ? colors.textPrimary : colors.critical}
-        />
+        <View style={{ gap: 2 }}>
+          <MoneyAmount
+            amountMinor={snapshot.netWorth.netWorthMinor}
+            currencyCode={currencyCode}
+            size="large"
+            color={snapshot.netWorth.netWorthMinor >= 0n ? colors.textPrimary : colors.critical}
+          />
+          {isConsolidated && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setRatesModalOpen(true)}
+              style={styles.ratesHintRow}
+            >
+              <RefreshCw size={12} color={colors.accent} />
+              <Text style={[typography.caption, { color: colors.accent, flex: 1 }]}>
+                {t('currency.estimatedCombinedHint', { currency: currencyCode })}
+              </Text>
+            </Pressable>
+          )}
+        </View>
 
         <View style={[styles.splitRow, { gap: spacing.sm }]}>
           <View
@@ -356,7 +521,8 @@ export default function HomeScreen() {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
                 borderRadius: radius.card,
-                padding: spacing.md,
+                paddingVertical: spacing.md,
+                paddingHorizontal: 6,
                 opacity: pressed ? 0.85 : 1,
               },
             ]}
@@ -370,8 +536,17 @@ export default function HomeScreen() {
               {action.icon}
             </View>
             <Text
-              numberOfLines={1}
-              style={[typography.caption, { color: colors.textPrimary, fontWeight: '600' }]}
+              numberOfLines={2}
+              style={[
+                typography.caption,
+                {
+                  color: colors.textPrimary,
+                  fontWeight: '600',
+                  textAlign: 'center',
+                  fontSize: 11.5,
+                  lineHeight: 15,
+                },
+              ]}
             >
               {action.label}
             </Text>
@@ -400,14 +575,6 @@ export default function HomeScreen() {
             <Text style={[typography.body, { color: colors.textSecondary }]}>
               {t('home.emptySummary')}
             </Text>
-            <PrimaryButton
-              label={t('profile.loadSampleData')}
-              variant="secondary"
-              onPress={() => {
-                loadSampleTestData();
-                showToast(t('profile.sampleDataLoaded'), 'success');
-              }}
-            />
           </View>
         ) : (
           recentItems.map((item) => (
@@ -452,6 +619,92 @@ export default function HomeScreen() {
       </Card>
 
       <OfflineIndicator />
+
+      {/* QUICK CURRENCY SWITCHER MODAL */}
+      <BottomSheetModal
+        visible={currencyModalOpen}
+        title={t('currency.quickSwitchTitle')}
+        onClose={() => setCurrencyModalOpen(false)}
+      >
+        <Text style={[typography.caption, { color: colors.textSecondary }]}>
+          {t('profile.currencySwitchHint')}
+        </Text>
+
+        <View style={{ gap: spacing.xs }}>
+          {currenciesInUse.map((item) => {
+            const active = item.code === currencyCode;
+            const meta = getCurrencyMeta(item.code);
+            return (
+              <Pressable
+                key={item.code}
+                accessibilityRole="button"
+                onPress={() => {
+                  setCurrencyCode(item.code);
+                  setCurrencyModalOpen(false);
+                  showToast(`${t('profile.currency')}: ${item.code}`, 'success');
+                }}
+                style={[
+                  styles.currencyOptionRow,
+                  {
+                    backgroundColor: active ? colors.surfaceElevated : colors.surface,
+                    borderColor: active ? colors.primary : colors.border,
+                    borderRadius: radius.button,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      typography.bodyLarge,
+                      { color: colors.textPrimary, fontWeight: active ? '700' : '600' },
+                    ]}
+                  >
+                    {item.code} ({meta.symbol})
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>
+                    {meta.name} • {t('currency.recordCount', { count: item.count })}
+                  </Text>
+                </View>
+                {active && <CheckCircle2 size={20} color={colors.primary} />}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {hasMultipleCurrencies && (
+          <View style={[styles.rowBetween, { gap: spacing.sm }]}>
+            <PrimaryButton
+              label={t('currency.singleOnlyOption', { currency: currencyCode })}
+              variant={!showConsolidatedCurrencies ? 'primary' : 'secondary'}
+              onPress={() => {
+                setShowConsolidatedCurrencies(false);
+                setCurrencyModalOpen(false);
+              }}
+              style={{ flex: 1 }}
+            />
+            <PrimaryButton
+              label={t('currency.allCombinedOption')}
+              variant={showConsolidatedCurrencies ? 'primary' : 'secondary'}
+              onPress={() => {
+                setShowConsolidatedCurrencies(true);
+                setCurrencyModalOpen(false);
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        )}
+
+        <PrimaryButton
+          label={t('currency.exchangeRatesTitle')}
+          variant="secondary"
+          onPress={() => {
+            setCurrencyModalOpen(false);
+            setRatesModalOpen(true);
+          }}
+        />
+      </BottomSheetModal>
+
+      <ExchangeRatesModal visible={ratesModalOpen} onClose={() => setRatesModalOpen(false)} />
     </ScreenContainer>
   );
 }
@@ -474,6 +727,39 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
+  netWorthHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    rowGap: 8,
+    columnGap: 8,
+  },
+  currencyPillGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: 6,
+  },
+  currencySwitcherBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  ratesHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingTop: 2,
+  },
+  currencyOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+  },
   splitRow: {
     flexDirection: 'row',
   },
@@ -483,8 +769,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   pillBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderWidth: 1,
   },
   quickGrid: {

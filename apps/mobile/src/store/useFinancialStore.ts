@@ -130,6 +130,8 @@ interface FinancialState {
   budgets: MonthlyBudgetItem[];
   recurringRules: RecurringRuleItem[];
   savingsGoals: SavingsGoalItem[];
+  customExchangeRates: Record<string, number>;
+  showConsolidatedCurrencies: boolean;
 
   completeOnboarding: (data: {
     displayName: string;
@@ -139,6 +141,10 @@ interface FinancialState {
     currencyCode: SupportedCurrencyCode;
   }) => void;
   setCurrencyCode: (currencyCode: SupportedCurrencyCode) => void;
+  setExchangeRate: (fromCode: string, toCode: string, rate: number) => void;
+  removeExchangeRate: (fromCode: string, toCode: string) => void;
+  resetExchangeRates: () => void;
+  setShowConsolidatedCurrencies: (enabled: boolean) => void;
   setEmergencyTargetMonths: (months: number) => void;
   addIncome: (item: LocalIncomeItem) => void;
   updateIncome: (id: string, patch: Partial<Omit<LocalIncomeItem, 'id'>>) => void;
@@ -180,6 +186,7 @@ interface FinancialState {
   contributeToSavingsGoal: (id: string, deltaMinor: bigint) => void;
   removeSavingsGoal: (id: string) => void;
   loadSampleTestData: () => void;
+  clearSampleTestData: () => void;
   exportSnapshotJson: () => string;
   importSnapshotJson: (json: string) => void;
   resetOnboarding: () => void;
@@ -206,6 +213,8 @@ export const useFinancialStore = create<FinancialState>((set, get) => ({
   budgets: [],
   recurringRules: [],
   savingsGoals: [],
+  customExchangeRates: {},
+  showConsolidatedCurrencies: false,
 
   completeOnboarding: (data) =>
     set({
@@ -218,6 +227,29 @@ export const useFinancialStore = create<FinancialState>((set, get) => ({
     }),
 
   setCurrencyCode: (currencyCode) => set({ currencyCode }),
+  setExchangeRate: (fromCode, toCode, rate) =>
+    set((state) => {
+      if (!Number.isFinite(rate) || rate <= 0) return state;
+      const from = fromCode.toUpperCase();
+      const to = toCode.toUpperCase();
+      if (from === to) return state;
+      const next = { ...state.customExchangeRates };
+      delete next[`${to}->${from}`];
+      next[`${from}->${to}`] = rate;
+      return { customExchangeRates: next };
+    }),
+  removeExchangeRate: (fromCode, toCode) =>
+    set((state) => {
+      const from = fromCode.toUpperCase();
+      const to = toCode.toUpperCase();
+      const next = { ...state.customExchangeRates };
+      delete next[`${from}->${to}`];
+      delete next[`${to}->${from}`];
+      return { customExchangeRates: next };
+    }),
+  resetExchangeRates: () => set({ customExchangeRates: {} }),
+  setShowConsolidatedCurrencies: (showConsolidatedCurrencies) =>
+    set({ showConsolidatedCurrencies }),
   setEmergencyTargetMonths: (months) =>
     set({ emergencyTargetMonths: Math.max(1, Math.min(36, Math.trunc(months))) }),
 
@@ -467,24 +499,57 @@ export const useFinancialStore = create<FinancialState>((set, get) => ({
     })),
 
   loadSampleTestData: () =>
-    set({
-      onboardingCompleted: true,
-      displayName: SAMPLE_TEST_DATA.displayName,
-      countryCode: SAMPLE_TEST_DATA.countryCode,
-      householdName: SAMPLE_TEST_DATA.householdName,
-      dependentsCount: SAMPLE_TEST_DATA.dependentsCount,
-      currencyCode: SAMPLE_TEST_DATA.currencyCode,
-      emergencyTargetMonths: SAMPLE_TEST_DATA.emergencyTargetMonths,
-      incomes: [...SAMPLE_TEST_DATA.incomes],
-      expenses: [...SAMPLE_TEST_DATA.expenses],
-      transfers: [...SAMPLE_TEST_DATA.transfers],
-      budgets: [...SAMPLE_TEST_DATA.budgets],
-      recurringRules: [...SAMPLE_TEST_DATA.recurringRules],
-      assets: [...SAMPLE_TEST_DATA.assets],
-      liabilities: [...SAMPLE_TEST_DATA.liabilities],
-      savingsGoals: [...SAMPLE_TEST_DATA.savingsGoals],
-      policies: [...SAMPLE_TEST_DATA.policies],
-      savedScenarios: [...SAMPLE_TEST_DATA.savedScenarios],
+    set((state) => {
+      const hasProfileName = state.displayName.trim().length > 0;
+      return {
+        onboardingCompleted: true,
+        displayName: hasProfileName ? state.displayName.trim() : SAMPLE_TEST_DATA.displayName,
+        countryCode: hasProfileName ? state.countryCode : SAMPLE_TEST_DATA.countryCode,
+        householdName:
+          hasProfileName && state.householdName.trim()
+            ? state.householdName.trim()
+            : SAMPLE_TEST_DATA.householdName,
+        dependentsCount: hasProfileName ? state.dependentsCount : SAMPLE_TEST_DATA.dependentsCount,
+        currencyCode: SAMPLE_TEST_DATA.currencyCode,
+        emergencyTargetMonths: SAMPLE_TEST_DATA.emergencyTargetMonths,
+        incomes: [...SAMPLE_TEST_DATA.incomes],
+        expenses: [...SAMPLE_TEST_DATA.expenses],
+        transfers: [...SAMPLE_TEST_DATA.transfers],
+        budgets: [...SAMPLE_TEST_DATA.budgets],
+        recurringRules: [...SAMPLE_TEST_DATA.recurringRules],
+        assets: [...SAMPLE_TEST_DATA.assets],
+        liabilities: [...SAMPLE_TEST_DATA.liabilities],
+        savingsGoals: [...SAMPLE_TEST_DATA.savingsGoals],
+        policies: [...SAMPLE_TEST_DATA.policies],
+        savedScenarios: [...SAMPLE_TEST_DATA.savedScenarios],
+        customExchangeRates: {
+          ...SAMPLE_TEST_DATA.customExchangeRates,
+          ...state.customExchangeRates,
+        },
+      };
+    }),
+
+  clearSampleTestData: () =>
+    set((state) => {
+      const notSample = <T extends { id: string }>(arr: T[]) =>
+        arr.filter((item) => !item.id.startsWith('sample-'));
+      const sampleEmergencyAssetName = SAMPLE_TEST_DATA.assets[0]?.name;
+      return {
+        incomes: notSample(state.incomes),
+        expenses: notSample(state.expenses),
+        transfers: notSample(state.transfers),
+        budgets: notSample(state.budgets),
+        recurringRules: notSample(state.recurringRules),
+        assets: state.assets.filter(
+          (a) =>
+            !a.id.startsWith('sample-') &&
+            !(a.id === 'emergency-liquid-savings' && a.name === sampleEmergencyAssetName)
+        ),
+        liabilities: notSample(state.liabilities),
+        savingsGoals: notSample(state.savingsGoals),
+        policies: notSample(state.policies),
+        savedScenarios: notSample(state.savedScenarios),
+      };
     }),
 
   exportSnapshotJson: () => {
@@ -510,6 +575,8 @@ export const useFinancialStore = create<FinancialState>((set, get) => ({
         budgets: s.budgets,
         recurringRules: s.recurringRules,
         savingsGoals: s.savingsGoals,
+        customExchangeRates: s.customExchangeRates,
+        showConsolidatedCurrencies: s.showConsolidatedCurrencies,
       },
       (_k, v) => (typeof v === 'bigint' ? v.toString() : v)
     );
@@ -532,6 +599,16 @@ export const useFinancialStore = create<FinancialState>((set, get) => ({
     const rawBudgets = Array.isArray(data.budgets) ? data.budgets : [];
     const rawRecurring = Array.isArray(data.recurringRules) ? data.recurringRules : [];
     const rawGoals = Array.isArray(data.savingsGoals) ? data.savingsGoals : [];
+    const rawRates =
+      data.customExchangeRates &&
+      typeof data.customExchangeRates === 'object' &&
+      !Array.isArray(data.customExchangeRates)
+        ? Object.fromEntries(
+            Object.entries(data.customExchangeRates as Record<string, unknown>).filter(
+              ([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0
+            ) as Array<[string, number]>
+          )
+        : {};
 
     set({
       onboardingCompleted:
@@ -592,6 +669,11 @@ export const useFinancialStore = create<FinancialState>((set, get) => ({
         targetAmountMinor: toBigInt(g.targetAmountMinor),
         savedAmountMinor: toBigInt(g.savedAmountMinor),
       })),
+      customExchangeRates: rawRates,
+      showConsolidatedCurrencies:
+        typeof data.showConsolidatedCurrencies === 'boolean'
+          ? data.showConsolidatedCurrencies
+          : false,
     });
   },
 

@@ -22,8 +22,23 @@ export const SAMPLE_TEST_DATA = {
   dependentsCount: 2,
   currencyCode: 'MMK' as const,
   emergencyTargetMonths: 6,
+  customExchangeRates: {
+    'USD->MMK': 4500,
+    'THB->MMK': 130,
+  } as Record<string, number>,
   incomes: [
     // December 2026
+    {
+      id: 'sample-inc-usd-1',
+      name: 'Remote Consulting (USD)',
+      incomeType: 'freelance',
+      accountId: 'bank',
+      amountMinor: 40_000n, // 400.00 USD
+      currencyCode: 'USD',
+      frequency: 'monthly',
+      isActive: true,
+      date: '2026-12-03',
+    },
     {
       id: 'sample-inc-dec-1',
       name: 'Main Salary',
@@ -169,6 +184,16 @@ export const SAMPLE_TEST_DATA = {
     },
 
     // November 2026
+    {
+      id: 'sample-exp-thb-1',
+      description: 'Bangkok Medical Checkup (THB)',
+      category: 'healthcare',
+      accountId: 'bank',
+      expenseType: 'essential',
+      amountMinor: 350_000n, // 3,500.00 THB
+      currencyCode: 'THB',
+      date: '2026-11-20',
+    },
     {
       id: 'sample-exp-nov-1',
       description: 'House Rent',
@@ -434,12 +459,20 @@ export const SAMPLE_TEST_DATA = {
 
   assets: [
     {
-      id: 'emergency-liquid-savings',
+      id: 'sample-ast-1',
       name: 'Emergency Bank Savings',
       category: 'cash_bank',
       liquidityType: 'liquid',
       estimatedValueMinor: 650_000_000n, // 6,500,000 MMK
       currencyCode: 'MMK',
+    },
+    {
+      id: 'sample-ast-usd-1',
+      name: 'USD Foreign Currency Savings',
+      category: 'cash_bank',
+      liquidityType: 'liquid',
+      estimatedValueMinor: 120_000n, // 1,200.00 USD
+      currencyCode: 'USD',
     },
     {
       id: 'sample-ast-2',

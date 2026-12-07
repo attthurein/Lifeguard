@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Pencil, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import type { LiquidityType } from '@lifeguard/contracts';
+import type { LiquidityType, SupportedCurrencyCode } from '@lifeguard/contracts';
 import { BottomSheetModal } from '../../src/components/BottomSheetModal';
 import { Card } from '../../src/components/Card';
 import { CategoryIcon } from '../../src/components/CategoryIcon';
@@ -32,6 +32,7 @@ import {
   LIABILITY_CATEGORIES,
 } from '../../src/utils/assetCategories';
 import { getCurrencyMeta, parseDisplayAmountToMinor } from '../../src/utils/formatMoney';
+import { ISO_CURRENCY_DROPDOWN_OPTIONS } from '../../src/utils/multiCurrency';
 
 const LIQUIDITY_OPTIONS: LiquidityType[] = ['liquid', 'semi_liquid', 'illiquid'];
 
@@ -66,6 +67,7 @@ export default function AssetsScreen() {
 
   const [modalMode, setModalMode] = useState<'none' | 'asset' | 'liability'>('none');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [entryCurrency, setEntryCurrency] = useState<SupportedCurrencyCode>(currencyCode);
   const [name, setName] = useState('');
   const [primaryAmount, setPrimaryAmount] = useState('');
   const [secondaryAmount, setSecondaryAmount] = useState('');
@@ -73,7 +75,7 @@ export default function AssetsScreen() {
   const [assetCategory, setAssetCategory] = useState<string>('cash_bank');
   const [liabilityCategory, setLiabilityCategory] = useState<string>('housing_loan');
   const [liquidityType, setLiquidityType] = useState<LiquidityType>('liquid');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<'none' | 'category' | 'currency'>('none');
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
     kind: 'asset' | 'liability';
@@ -95,7 +97,7 @@ export default function AssetsScreen() {
 
   const closeModal = () => {
     setEditingId(null);
-    setDropdownOpen(false);
+    setOpenDropdown('none');
     setName('');
     setPrimaryAmount('');
     setSecondaryAmount('');
@@ -107,7 +109,8 @@ export default function AssetsScreen() {
   const openEditAsset = (item: LocalAssetItem) => {
     const meta = getAssetCategoryMeta(item.category, item.liquidityType);
     setEditingId(item.id);
-    setDropdownOpen(false);
+    setOpenDropdown('none');
+    setEntryCurrency(item.currencyCode);
     setName(item.name);
     setAssetCategory(meta.key);
     setPrimaryAmount(minorToEditableString(item.estimatedValueMinor, item.currencyCode));
@@ -122,7 +125,8 @@ export default function AssetsScreen() {
   const openEditLiability = (item: LocalLiabilityItem) => {
     const meta = getLiabilityCategoryMeta(item.category);
     setEditingId(item.id);
-    setDropdownOpen(false);
+    setOpenDropdown('none');
+    setEntryCurrency(item.currencyCode);
     setName(item.name);
     setLiabilityCategory(meta.key);
     setPrimaryAmount(minorToEditableString(item.outstandingMinor, item.currencyCode));
@@ -161,7 +165,7 @@ export default function AssetsScreen() {
       setError(t('common.requiredField'));
       return;
     }
-    const primaryMinor = parseDisplayAmountToMinor(primaryAmount, currencyCode);
+    const primaryMinor = parseDisplayAmountToMinor(primaryAmount, entryCurrency);
     if (!primaryMinor || primaryMinor <= 0n) {
       setError(t('common.invalidAmount'));
       return;
@@ -169,7 +173,7 @@ export default function AssetsScreen() {
 
     if (modalMode === 'asset') {
       const saleMinor = secondaryAmount.trim()
-        ? parseDisplayAmountToMinor(secondaryAmount, currencyCode)
+        ? parseDisplayAmountToMinor(secondaryAmount, entryCurrency)
         : null;
       if (editingId) {
         updateAsset(editingId, {
@@ -178,6 +182,7 @@ export default function AssetsScreen() {
           liquidityType,
           estimatedValueMinor: primaryMinor,
           estimatedSaleMinor: saleMinor ?? undefined,
+          currencyCode: entryCurrency,
         });
       } else {
         addAsset({
@@ -187,12 +192,12 @@ export default function AssetsScreen() {
           liquidityType,
           estimatedValueMinor: primaryMinor,
           estimatedSaleMinor: saleMinor ?? undefined,
-          currencyCode,
+          currencyCode: entryCurrency,
         });
       }
     } else if (modalMode === 'liability') {
       const monthlyMinor = secondaryAmount.trim()
-        ? (parseDisplayAmountToMinor(secondaryAmount, currencyCode) ?? 0n)
+        ? (parseDisplayAmountToMinor(secondaryAmount, entryCurrency) ?? 0n)
         : 0n;
       if (editingId) {
         updateLiability(editingId, {
@@ -201,6 +206,7 @@ export default function AssetsScreen() {
           outstandingMinor: primaryMinor,
           monthlyPaymentMinor: monthlyMinor,
           interestRateDecimal: interestRate.trim() || undefined,
+          currencyCode: entryCurrency,
         });
       } else {
         addLiability({
@@ -210,7 +216,7 @@ export default function AssetsScreen() {
           outstandingMinor: primaryMinor,
           monthlyPaymentMinor: monthlyMinor,
           interestRateDecimal: interestRate.trim() || undefined,
-          currencyCode,
+          currencyCode: entryCurrency,
         });
       }
     }
@@ -397,7 +403,8 @@ export default function AssetsScreen() {
           label={t('assets.addAsset')}
           onPress={() => {
             setEditingId(null);
-            setDropdownOpen(false);
+            setOpenDropdown('none');
+            setEntryCurrency(currencyCode);
             setAssetCategory('cash_bank');
             setLiquidityType('liquid');
             setModalMode('asset');
@@ -410,7 +417,8 @@ export default function AssetsScreen() {
           variant="secondary"
           onPress={() => {
             setEditingId(null);
-            setDropdownOpen(false);
+            setOpenDropdown('none');
+            setEntryCurrency(currencyCode);
             setLiabilityCategory('housing_loan');
             setModalMode('liability');
             setError(null);
@@ -585,8 +593,8 @@ export default function AssetsScreen() {
           label={t('activity.categoryLabel')}
           value={modalMode === 'asset' ? assetCategory : liabilityCategory}
           options={modalMode === 'asset' ? assetCategoryOptions : liabilityCategoryOptions}
-          isOpen={dropdownOpen}
-          onToggle={setDropdownOpen}
+          isOpen={openDropdown === 'category'}
+          onToggle={(next) => setOpenDropdown(next ? 'category' : 'none')}
           onChange={(val) => {
             if (modalMode === 'asset') {
               setAssetCategory(val);
@@ -602,15 +610,25 @@ export default function AssetsScreen() {
           value={name}
           onChangeText={setName}
         />
+        <SelectDropdown
+          label={t('currency.selectCurrency')}
+          value={entryCurrency}
+          options={ISO_CURRENCY_DROPDOWN_OPTIONS}
+          searchable
+          searchPlaceholder={t('profile.searchCurrency')}
+          isOpen={openDropdown === 'currency'}
+          onToggle={(next) => setOpenDropdown(next ? 'currency' : 'none')}
+          onChange={(val) => setEntryCurrency(val as SupportedCurrencyCode)}
+        />
         <FormInput
-          label={`${modalMode === 'asset' ? t('assets.estimatedValue') : t('assets.outstandingBalance')} (${currencyCode})`}
+          label={`${modalMode === 'asset' ? t('assets.estimatedValue') : t('assets.outstandingBalance')} (${entryCurrency})`}
           value={primaryAmount}
           onChangeText={setPrimaryAmount}
           keyboardType="decimal-pad"
           error={error}
         />
         <FormInput
-          label={`${modalMode === 'asset' ? t('assets.estimatedSale') : t('assets.monthlyPayment')} (${currencyCode})`}
+          label={`${modalMode === 'asset' ? t('assets.estimatedSale') : t('assets.monthlyPayment')} (${entryCurrency})`}
           value={secondaryAmount}
           onChangeText={setSecondaryAmount}
           keyboardType="decimal-pad"

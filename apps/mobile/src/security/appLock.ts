@@ -3,6 +3,7 @@ export const DEFAULT_AUTO_LOCK_MS = 60_000 as const; // 1 minute
 export interface PinRecord {
   saltHex: string;
   hashHex: string;
+  kdfIterations?: number;
 }
 
 export interface PinLockState {

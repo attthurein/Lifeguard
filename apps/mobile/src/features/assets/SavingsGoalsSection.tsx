@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Plus, Target, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import type { SupportedCurrencyCode } from '@lifeguard/contracts';
 import { BottomSheetModal } from '../../components/BottomSheetModal';
 import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -10,10 +11,12 @@ import { FormInput } from '../../components/FormInput';
 import { MoneyAmount } from '../../components/MoneyAmount';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { ProgressBar } from '../../components/ProgressBar';
+import { SelectDropdown, type SelectDropdownOption } from '../../components/SelectDropdown';
 import { useAppStore } from '../../store/useAppStore';
 import { useFinancialStore } from '../../store/useFinancialStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { parseDisplayAmountToMinor } from '../../utils/formatMoney';
+import { ISO_CURRENCY_DROPDOWN_OPTIONS } from '../../utils/multiCurrency';
 import {
   computeSavingsGoalProgress,
   type SavingsGoalCategory,
@@ -29,23 +32,32 @@ const GOAL_CATEGORIES: readonly SavingsGoalCategory[] = [
   'other',
 ];
 
+const TRACKER_ONLY_ACCOUNT = '__tracker_only__';
+
 export function SavingsGoalsSection() {
   const { colors, radius, spacing, typography } = useTheme();
   const { t } = useTranslation();
 
   const showToast = useAppStore((s) => s.showToast);
   const currencyCode = useFinancialStore((s) => s.currencyCode);
+  const assets = useFinancialStore((s) => s.assets);
+  const accounts = useFinancialStore((s) => s.accounts);
   const savingsGoals = useFinancialStore((s) => s.savingsGoals);
   const addSavingsGoal = useFinancialStore((s) => s.addSavingsGoal);
   const contributeToSavingsGoal = useFinancialStore((s) => s.contributeToSavingsGoal);
   const removeSavingsGoal = useFinancialStore((s) => s.removeSavingsGoal);
+  const addTransfer = useFinancialStore((s) => s.addTransfer);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [contributingGoal, setContributingGoal] = useState<SavingsGoalItem | null>(null);
   const [contribInput, setContribInput] = useState('');
+  const [contribSourceAccountId, setContribSourceAccountId] = useState<string>('bank');
+  const [sourceDropdownOpen, setSourceDropdownOpen] = useState(false);
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<SavingsGoalCategory>('house');
+  const [goalCurrency, setGoalCurrency] = useState<SupportedCurrencyCode>(currencyCode);
+  const [createDropdown, setCreateDropdown] = useState<'none' | 'category' | 'currency'>('none');
   const [targetInput, setTargetInput] = useState('');
   const [savedInput, setSavedInput] = useState('0');
   const [targetDate, setTargetDate] = useState('');
@@ -54,17 +66,55 @@ export function SavingsGoalsSection() {
 
   const visibleGoals = savingsGoals.filter((g) => g.currencyCode === currencyCode);
 
+  const totalReservedForGoalsMinor = useMemo(
+    () => visibleGoals.reduce((acc, g) => acc + g.savedAmountMinor, 0n),
+    [visibleGoals]
+  );
+
+  const totalLiquidMinor = useMemo(
+    () =>
+      assets
+        .filter((a) => a.currencyCode === currencyCode && a.liquidityType === 'liquid')
+        .reduce((acc, a) => acc + a.estimatedValueMinor, 0n),
+    [assets, currencyCode]
+  );
+
+  const unallocatedLiquidMinor =
+    totalLiquidMinor > totalReservedForGoalsMinor
+      ? totalLiquidMinor - totalReservedForGoalsMinor
+      : 0n;
+
+  const sourceAccountOptions = useMemo<SelectDropdownOption[]>(
+    () => [
+      ...accounts.map((acc) => ({
+        value: acc.key,
+        label: acc.label ? acc.label : t(`accounts.${acc.key}`, { defaultValue: acc.key }),
+        iconName: acc.iconName,
+        tintColor: acc.tintColor,
+        tintBg: acc.tintBg,
+      })),
+      {
+        value: TRACKER_ONLY_ACCOUNT,
+        label: t('goals.trackerOnlyOption'),
+        iconName: 'tag',
+        tintColor: colors.textMuted,
+        tintBg: 'rgba(129, 148, 178, 0.16)',
+      },
+    ],
+    [accounts, t, colors.textMuted]
+  );
+
   const handleCreateGoal = () => {
     if (!name.trim()) {
       setError(t('common.requiredField'));
       return;
     }
-    const targetMinor = parseDisplayAmountToMinor(targetInput, currencyCode);
+    const targetMinor = parseDisplayAmountToMinor(targetInput, goalCurrency);
     if (!targetMinor || targetMinor <= 0n) {
       setError(t('common.invalidAmount'));
       return;
     }
-    const savedMinor = parseDisplayAmountToMinor(savedInput || '0', currencyCode) ?? 0n;
+    const savedMinor = parseDisplayAmountToMinor(savedInput || '0', goalCurrency) ?? 0n;
 
     addSavingsGoal({
       id: `goal-${Date.now()}`,
@@ -72,7 +122,7 @@ export function SavingsGoalsSection() {
       category,
       targetAmountMinor: targetMinor,
       savedAmountMinor: savedMinor,
-      currencyCode,
+      currencyCode: goalCurrency,
       targetDate: targetDate.trim() || undefined,
     });
 
@@ -80,6 +130,7 @@ export function SavingsGoalsSection() {
     setTargetInput('');
     setSavedInput('0');
     setTargetDate('');
+    setCreateDropdown('none');
     setError(null);
     setShowCreateModal(false);
     showToast(t('common.saved'), 'success');
@@ -93,19 +144,38 @@ export function SavingsGoalsSection() {
       return;
     }
     contributeToSavingsGoal(contributingGoal.id, delta);
+
+    const logTransfer = contribSourceAccountId !== TRACKER_ONLY_ACCOUNT;
+    if (logTransfer) {
+      const today = new Date().toISOString().slice(0, 10);
+      addTransfer({
+        id: `tr-goal-${Date.now()}`,
+        fromAccountId: contribSourceAccountId,
+        toAccountId: contribSourceAccountId === 'bank' ? 'bank' : 'bank',
+        amountMinor: delta,
+        currencyCode,
+        note: `${t('goals.transferNotePrefix')}: ${contributingGoal.name}`,
+        date: today,
+      });
+    }
+
     setContributingGoal(null);
     setContribInput('');
+    setSourceDropdownOpen(false);
     setError(null);
-    showToast(t('common.saved'), 'success');
+    showToast(
+      logTransfer ? t('goals.topUpWithTransferSuccess') : t('common.saved'),
+      'success'
+    );
   };
 
   return (
     <>
       <Card style={{ gap: spacing.sm }}>
-        <View style={styles.rowBetween}>
-          <View style={styles.titleRow}>
+        <View style={[styles.rowBetween, { flexWrap: 'wrap', rowGap: 8 }]}>
+          <View style={[styles.titleRow, { flex: 1, minWidth: 160 }]}>
             <Target size={18} color={colors.primary} />
-            <Text style={[typography.heading3, { color: colors.textPrimary }]}>
+            <Text style={[typography.heading3, { color: colors.textPrimary, flexShrink: 1 }]}>
               {t('goals.title')}
             </Text>
           </View>
@@ -113,6 +183,8 @@ export function SavingsGoalsSection() {
             accessibilityRole="button"
             onPress={() => {
               setError(null);
+              setGoalCurrency(currencyCode);
+              setCreateDropdown('none');
               setShowCreateModal(true);
             }}
             style={[
@@ -126,6 +198,56 @@ export function SavingsGoalsSection() {
             </Text>
           </Pressable>
         </View>
+
+        {visibleGoals.length > 0 && (
+          <View style={{ gap: 6 }}>
+            <View style={[styles.row, { gap: spacing.sm }]}>
+              <View
+                style={[
+                  styles.earmarkBox,
+                  {
+                    backgroundColor: colors.secondaryBackground,
+                    borderColor: colors.border,
+                    borderRadius: radius.input,
+                  },
+                ]}
+              >
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  {t('goals.reservedForGoals')}
+                </Text>
+                <MoneyAmount
+                  amountMinor={totalReservedForGoalsMinor}
+                  currencyCode={currencyCode}
+                  size="small"
+                  color={colors.primary}
+                />
+              </View>
+              <View
+                style={[
+                  styles.earmarkBox,
+                  {
+                    backgroundColor: colors.secondaryBackground,
+                    borderColor: colors.border,
+                    borderRadius: radius.input,
+                  },
+                ]}
+              >
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  {t('goals.unallocatedLiquid')}
+                </Text>
+                <MoneyAmount
+                  amountMinor={unallocatedLiquidMinor}
+                  currencyCode={currencyCode}
+                  size="small"
+                  color={colors.success}
+                />
+              </View>
+            </View>
+            <Text style={[typography.caption, { color: colors.textMuted }]}>
+              {t('goals.earmarkHint')}
+            </Text>
+          </View>
+        )}
 
         {visibleGoals.length === 0 ? (
           <Text style={[typography.body, { color: colors.textSecondary }]}>
@@ -231,7 +353,10 @@ export function SavingsGoalsSection() {
       <BottomSheetModal
         visible={showCreateModal}
         title={t('goals.addGoal')}
-        onClose={() => setShowCreateModal(false)}
+        onClose={() => {
+          setCreateDropdown('none');
+          setShowCreateModal(false);
+        }}
       >
         <FormInput
           label={t('goals.goalName')}
@@ -240,44 +365,50 @@ export function SavingsGoalsSection() {
           placeholder="e.g. Home Downpayment"
         />
 
-        <View style={[styles.wrapRow, { gap: spacing.xs }]}>
-          {GOAL_CATEGORIES.map((cat) => {
-            const active = category === cat;
-            return (
-              <Pressable
-                key={cat}
-                onPress={() => setCategory(cat)}
-                style={[
-                  styles.catPill,
-                  {
-                    borderRadius: radius.full,
-                    backgroundColor: active ? colors.primary : colors.surface,
-                    borderColor: active ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    typography.caption,
-                    { color: active ? '#FFFFFF' : colors.textSecondary, fontWeight: '600' },
-                  ]}
-                >
-                  {t(`goals.cat_${cat}`)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SelectDropdown
+          label={t('activity.categoryLabel')}
+          value={category}
+          options={GOAL_CATEGORIES.map((cat) => ({
+            value: cat,
+            label: t(`goals.cat_${cat}`),
+            iconName:
+              cat === 'house'
+                ? 'home'
+                : cat === 'car'
+                  ? 'car'
+                  : cat === 'education'
+                    ? 'graduation-cap'
+                    : cat === 'business'
+                      ? 'briefcase'
+                      : 'tag',
+            tintColor: colors.primary,
+            tintBg: 'rgba(79, 139, 255, 0.14)',
+          }))}
+          isOpen={createDropdown === 'category'}
+          onToggle={(next) => setCreateDropdown(next ? 'category' : 'none')}
+          onChange={(val) => setCategory(val as SavingsGoalCategory)}
+        />
+
+        <SelectDropdown
+          label={t('currency.selectCurrency')}
+          value={goalCurrency}
+          options={ISO_CURRENCY_DROPDOWN_OPTIONS}
+          searchable
+          searchPlaceholder={t('profile.searchCurrency')}
+          isOpen={createDropdown === 'currency'}
+          onToggle={(next) => setCreateDropdown(next ? 'currency' : 'none')}
+          onChange={(val) => setGoalCurrency(val as SupportedCurrencyCode)}
+        />
 
         <FormInput
-          label={`${t('goals.targetAmount')} (${currencyCode})`}
+          label={`${t('goals.targetAmount')} (${goalCurrency})`}
           value={targetInput}
           onChangeText={setTargetInput}
           keyboardType="decimal-pad"
           error={error}
         />
         <FormInput
-          label={`${t('goals.initialSaved')} (${currencyCode})`}
+          label={`${t('goals.initialSaved')} (${goalCurrency})`}
           value={savedInput}
           onChangeText={setSavedInput}
           keyboardType="decimal-pad"
@@ -291,7 +422,10 @@ export function SavingsGoalsSection() {
           <PrimaryButton
             label={t('common.cancel')}
             variant="secondary"
-            onPress={() => setShowCreateModal(false)}
+            onPress={() => {
+              setCreateDropdown('none');
+              setShowCreateModal(false);
+            }}
             style={{ flex: 1 }}
           />
           <PrimaryButton label={t('common.save')} onPress={handleCreateGoal} style={{ flex: 1 }} />
@@ -302,8 +436,19 @@ export function SavingsGoalsSection() {
       <BottomSheetModal
         visible={contributingGoal !== null}
         title={contributingGoal ? `${t('goals.addSavings')}: ${contributingGoal.name}` : ''}
-        onClose={() => setContributingGoal(null)}
+        onClose={() => {
+          setSourceDropdownOpen(false);
+          setContributingGoal(null);
+        }}
       >
+        <SelectDropdown
+          label={t('goals.sourceAccount')}
+          value={contribSourceAccountId}
+          options={sourceAccountOptions}
+          isOpen={sourceDropdownOpen}
+          onToggle={setSourceDropdownOpen}
+          onChange={setContribSourceAccountId}
+        />
         <FormInput
           label={`${t('activity.amountLabel')} (${currencyCode})`}
           value={contribInput}
@@ -315,7 +460,10 @@ export function SavingsGoalsSection() {
           <PrimaryButton
             label={t('common.cancel')}
             variant="secondary"
-            onPress={() => setContributingGoal(null)}
+            onPress={() => {
+              setSourceDropdownOpen(false);
+              setContributingGoal(null);
+            }}
             style={{ flex: 1 }}
           />
           <PrimaryButton label={t('common.save')} onPress={handleContribute} style={{ flex: 1 }} />
@@ -365,6 +513,12 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     gap: 8,
+  },
+  earmarkBox: {
+    flex: 1,
+    padding: 10,
+    borderWidth: 1,
+    gap: 4,
   },
   rightActions: {
     flexDirection: 'row',

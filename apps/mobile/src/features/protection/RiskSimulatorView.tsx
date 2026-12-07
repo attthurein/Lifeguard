@@ -337,8 +337,8 @@ export function RiskSimulatorView({ snapshot }: RiskSimulatorViewProps) {
         {/* MONTHLY SAVINGS RUNWAY TIMELINE */}
         {simulation.depletionTimeline.length > 0 && (
           <View style={{ gap: spacing.xs, marginTop: spacing.sm }}>
-            <View style={styles.rowBetween}>
-              <Text style={[typography.caption, { color: colors.textSecondary, fontWeight: '600' }]}>
+            <View style={[styles.rowBetween, { flexWrap: 'wrap', rowGap: 4 }]}>
+              <Text style={[typography.caption, { color: colors.textSecondary, fontWeight: '600', flexShrink: 1 }]}>
                 {t('protection.depletionTimeline')}
               </Text>
               <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -471,8 +471,8 @@ export function RiskSimulatorView({ snapshot }: RiskSimulatorViewProps) {
       {/* SAVED SNAPSHOTS + COMPARE */}
       {savedScenarios.length > 0 && (
         <Card style={{ gap: spacing.sm }}>
-          <View style={styles.rowBetween}>
-            <Text style={[typography.heading3, { color: colors.textPrimary }]}>
+          <View style={[styles.rowBetween, { flexWrap: 'wrap', rowGap: 6 }]}>
+            <Text style={[typography.heading3, { color: colors.textPrimary, flexShrink: 1 }]}>
               {t('protection.savedSnapshots')}
             </Text>
             {compareIds.length === 2 && (

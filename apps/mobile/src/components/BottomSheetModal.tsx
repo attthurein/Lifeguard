@@ -72,7 +72,8 @@ export function BottomSheetModal({
           </View>
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.md }}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}
           >
             {children}
           </ScrollView>
@@ -95,7 +96,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
-    maxHeight: '86%',
+    maxHeight: '88%',
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,

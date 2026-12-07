@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Eye, HeartPulse, Home, Pencil, Shield, ShieldAlert, Tag, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
+import type { SupportedCurrencyCode } from '@lifeguard/contracts';
 import { BottomSheetModal } from '../../components/BottomSheetModal';
 import { Card } from '../../components/Card';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -9,6 +10,7 @@ import { DateField } from '../../components/DateField';
 import { FormInput } from '../../components/FormInput';
 import { MoneyAmount } from '../../components/MoneyAmount';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { useAppStore } from '../../store/useAppStore';
 import {
   useFinancialStore,
@@ -17,6 +19,7 @@ import {
 } from '../../store/useFinancialStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { getCurrencyMeta, parseDisplayAmountToMinor } from '../../utils/formatMoney';
+import { ISO_CURRENCY_DROPDOWN_OPTIONS } from '../../utils/multiCurrency';
 
 type PolicyStatus = 'active' | 'expiring_soon' | 'expired' | 'pending';
 type PolicyFilter = 'all' | 'active' | 'expiring_soon' | 'expired';
@@ -82,6 +85,8 @@ export function InsuranceView() {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   // Form fields
+  const [entryCurrency, setEntryCurrency] = useState<SupportedCurrencyCode>(currencyCode);
+  const [currencyDropdownOpen, setCurrencyDropdownOpen] = useState(false);
   const [policyName, setPolicyName] = useState('');
   const [providerName, setProviderName] = useState('');
   const [policyNumber, setPolicyNumber] = useState('');
@@ -133,6 +138,8 @@ export function InsuranceView() {
 
   const resetForm = () => {
     setEditingId(null);
+    setEntryCurrency(currencyCode);
+    setCurrencyDropdownOpen(false);
     setPolicyName('');
     setProviderName('');
     setPolicyNumber('');
@@ -156,6 +163,8 @@ export function InsuranceView() {
 
   const openEditModal = (p: LocalInsurancePolicy) => {
     setEditingId(p.id);
+    setEntryCurrency(p.currencyCode);
+    setCurrencyDropdownOpen(false);
     setPolicyName(p.policyName);
     setProviderName(p.providerName);
     setPolicyNumber(p.policyNumber ?? '');
@@ -176,12 +185,12 @@ export function InsuranceView() {
       setError(t('common.requiredField'));
       return;
     }
-    const coverageMinor = parseDisplayAmountToMinor(coverageAmountInput, currencyCode);
+    const coverageMinor = parseDisplayAmountToMinor(coverageAmountInput, entryCurrency);
     if (!coverageMinor || coverageMinor <= 0n) {
       setError(t('common.invalidAmount'));
       return;
     }
-    const premiumMinor = parseDisplayAmountToMinor(premiumAmountInput || '0', currencyCode) ?? 0n;
+    const premiumMinor = parseDisplayAmountToMinor(premiumAmountInput || '0', entryCurrency) ?? 0n;
 
     const payload = {
       policyName: policyName.trim(),
@@ -190,6 +199,7 @@ export function InsuranceView() {
       coverageType,
       coverageAmountMinor: coverageMinor,
       premiumMinor,
+      currencyCode: entryCurrency,
       paymentFrequency,
       startDate: startDateInput.trim() || undefined,
       expiryDate: expiryDateInput.trim() || undefined,
@@ -202,7 +212,6 @@ export function InsuranceView() {
     } else {
       addPolicy({
         id: `pol-${Date.now()}`,
-        currencyCode,
         ...payload,
       });
     }
@@ -255,7 +264,7 @@ export function InsuranceView() {
       {/* OVERVIEW SUMMARY CARDS */}
       <Card elevated style={{ gap: spacing.md }}>
         <View style={styles.rowBetween}>
-          <Text style={[typography.heading3, { color: colors.textPrimary }]}>
+          <Text style={[typography.heading3, { color: colors.textPrimary, flex: 1 }]}>
             {t('protection.insuranceTitle')}
           </Text>
           <Shield size={20} color={colors.accent} />
@@ -530,15 +539,25 @@ export function InsuranceView() {
           })}
         </View>
 
+        <SelectDropdown
+          label={t('currency.selectCurrency')}
+          value={entryCurrency}
+          options={ISO_CURRENCY_DROPDOWN_OPTIONS}
+          searchable
+          searchPlaceholder={t('profile.searchCurrency')}
+          isOpen={currencyDropdownOpen}
+          onToggle={setCurrencyDropdownOpen}
+          onChange={(val) => setEntryCurrency(val as SupportedCurrencyCode)}
+        />
         <FormInput
-          label={`${t('protection.coverageAmount')} (${currencyCode})`}
+          label={`${t('protection.coverageAmount')} (${entryCurrency})`}
           value={coverageAmountInput}
           onChangeText={setCoverageAmountInput}
           keyboardType="decimal-pad"
           error={error}
         />
         <FormInput
-          label={`${t('protection.premiumAmount')} (${currencyCode})`}
+          label={`${t('protection.premiumAmount')} (${entryCurrency})`}
           value={premiumAmountInput}
           onChangeText={setPremiumAmountInput}
           keyboardType="decimal-pad"

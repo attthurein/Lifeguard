@@ -8,6 +8,7 @@
 
 | Document | Description |
 | --- | --- |
+| `Lifeguard-website/manual/index.html` | Standalone bilingual (English / Myanmar) User Manual website hosted under `/manual/` with live search, Dark/Light mode, and Print/PDF export (also available offline inside the app under Settings → User Guide & Help). |
 | [FEATURES_AND_FUNCTIONS.md](./FEATURES_AND_FUNCTIONS.md) | Complete reference of all implemented screens, features, user workflows, UI components, Zustand store actions, and calculation formulas. |
 | [ARCHITECTURE_AND_PACKAGES.md](./ARCHITECTURE_AND_PACKAGES.md) | Monorepo structure, package responsibilities, ISO 4217 currency system, exact `BigInt` monetary model, SQLite 18-table schema & migrations, and testing. |
 | [SECURITY_AND_PRIVACY.md](./SECURITY_AND_PRIVACY.md) | Local-first security controls, PBKDF2-SHA256 App Lock PIN & biometrics, Encrypted Local & Zero-Knowledge Google Drive Backup (`.lgb.json`), log sanitization, cache cleanup, and data erasure. |

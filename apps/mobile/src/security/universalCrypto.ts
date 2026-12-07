@@ -3,7 +3,8 @@ import { pbkdf2Async } from '@noble/hashes/pbkdf2';
 import { sha256 } from '@noble/hashes/sha256';
 import type { BackupCryptoProvider } from './backupCrypto';
 
-const PIN_KDF_ITERATIONS = 60_000;
+export const PIN_KDF_ITERATIONS = 3_000;
+export const LEGACY_PIN_KDF_ITERATIONS = 60_000;
 const BACKUP_KDF_ITERATIONS = 120_000;
 const VAULT_AAD = new TextEncoder().encode('lifeguard-local-vault-v1');
 
@@ -59,15 +60,29 @@ export function hexToBytes(hex: string): Uint8Array {
  * Cross-platform CSPRNG bytes generator (Web, Node 20+, React Native Hermes).
  */
 export function generateCsprngBytes(length: number): Uint8Array {
-  const out = new Uint8Array(length);
   const g = globalThis as unknown as {
     crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array };
   };
   if (g.crypto?.getRandomValues) {
+    const out = new Uint8Array(length);
     g.crypto.getRandomValues(out);
     return out;
   }
-  throw new Error('CSPRNG (crypto.getRandomValues) is unavailable in this runtime.');
+
+  // React Native (Android / iOS Hermes) native CSPRNG fallback via expo-crypto
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const expoCrypto = require('expo-crypto') as {
+      getRandomBytes?: (byteCount: number) => Uint8Array;
+    };
+    if (typeof expoCrypto.getRandomBytes === 'function') {
+      return new Uint8Array(expoCrypto.getRandomBytes(length));
+    }
+  } catch {
+    // Fall through to explicit error below
+  }
+
+  throw new Error('CSPRNG (crypto.getRandomValues / expo-crypto) is unavailable in this runtime.');
 }
 
 export function generateCsprngHex(byteLength = 16): string {
@@ -75,13 +90,19 @@ export function generateCsprngHex(byteLength = 16): string {
 }
 
 /**
- * Cryptographic PIN hashing using PBKDF2-HMAC-SHA256 (60,000 iterations, 256-bit output).
- * Runs identically across Android, iOS, Web, and Node.
+ * Cryptographic PIN hashing using PBKDF2-HMAC-SHA256 (3,000 iterations by default,
+ * tuned for sub-second response on Android/iOS Hermes alongside Keystore storage
+ * and exponential lockout throttling; accepts explicit iterations for legacy 60k verification).
  */
-export async function hashPinPbkdf2(pin: string, saltHex: string): Promise<string> {
+export async function hashPinPbkdf2(
+  pin: string,
+  saltHex: string,
+  iterations = PIN_KDF_ITERATIONS
+): Promise<string> {
   const derived = await pbkdf2Async(sha256, pin, saltHex, {
-    c: PIN_KDF_ITERATIONS,
+    c: iterations,
     dkLen: 32,
+    asyncTick: 25,
   });
   return bytesToHex(derived);
 }
