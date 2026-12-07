@@ -170,18 +170,21 @@ export default function TabsLayout() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 onPress={() => router.replace(item.href)}
-                style={({ hovered }: { hovered?: boolean }) => [
-                  styles.navItem,
-                  {
-                    borderRadius: radius.button,
-                    backgroundColor: active
-                      ? colors.surfaceElevated
-                      : hovered
-                        ? colors.surface
-                        : 'transparent',
-                    borderColor: active ? colors.primary : 'transparent',
-                  },
-                ]}
+                style={(state) => {
+                  const hovered = Boolean((state as { hovered?: boolean }).hovered);
+                  return [
+                    styles.navItem,
+                    {
+                      borderRadius: radius.button,
+                      backgroundColor: active
+                        ? colors.surfaceElevated
+                        : hovered
+                          ? colors.surface
+                          : 'transparent',
+                      borderColor: active ? colors.primary : 'transparent',
+                    },
+                  ];
+                }}
               >
                 {item.icon(active ? colors.primary : colors.textSecondary)}
                 <Text
@@ -211,14 +214,17 @@ export default function TabsLayout() {
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/help')}
-            style={({ hovered }: { hovered?: boolean }) => [
-              styles.navItem,
-              {
-                borderRadius: radius.button,
-                backgroundColor: hovered ? colors.surface : 'transparent',
-                borderColor: 'transparent',
-              },
-            ]}
+            style={(state) => {
+              const hovered = Boolean((state as { hovered?: boolean }).hovered);
+              return [
+                styles.navItem,
+                {
+                  borderRadius: radius.button,
+                  backgroundColor: hovered ? colors.surface : 'transparent',
+                  borderColor: 'transparent',
+                },
+              ];
+            }}
           >
             <BookOpen color={colors.accent} size={19} />
             <Text
