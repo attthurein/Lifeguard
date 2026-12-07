@@ -151,6 +151,7 @@ Get-FileHash lifeguard-finance-v0.2.0.apk -Algorithm SHA256
 - **Contributing:** See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup, coding standards (BigInt monetary math, EN/MY i18n parity), and pull request guidelines.
 - **Bug Reports & Feature Requests:** Open an issue via [GitHub Issues](https://github.com/attthurein/Lifeguard/issues) or email **thurein.netlab@gmail.com** (never include personal financial balances, PINs, or backup files).
 - **Security Disclosures:** See [SECURITY.md](./SECURITY.md) for responsible disclosure instructions.
+- **License:** Released under the [MIT License](./LICENSE).
 
 ## Built with AI (Learning & Vibe Coding Credits)
 
